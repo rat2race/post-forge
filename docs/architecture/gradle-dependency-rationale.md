@@ -49,17 +49,23 @@ Gradle 의존성 키워드는 모듈 경계를 표현하는 언어다.
 | `bootJar.mainClass` | 실행 진입점 `ApplicationServer`를 명시한다. |
 | `implementation project(':core')` | 실행 app도 공통 계약/예외 타입을 runtime graph에 포함해야 한다. |
 | `implementation project(':support')` | Redis/OpenAPI/global exception handler 같은 Spring infrastructure bean을 최종 app에 조립한다. |
-| `implementation project(':auth')`, `:board`, `:ai`, `:ingest` | 기능 module을 하나의 monolith runtime에 조립한다. `app`이 module composition을 담당한다는 뜻이다. |
+| `implementation project(':auth')`, `:board`, `:ai`, `:ingest`, `:collector`, `:ops` | 기능/운영 module을 하나의 monolith runtime에 조립한다. `app`이 module composition을 담당한다는 뜻이다. |
 | `spring-boot-starter-web` | 최종 app이 HTTP server와 Spring MVC runtime을 실행한다. |
 | `spring-boot-starter-actuator` | health/metrics endpoint를 제공한다. |
 | `spring-boot-starter-data-jpa` | `ApplicationServer`가 `@EntityScan`, `@EnableJpaRepositories`로 JPA bootstrap을 담당한다. |
 | `micrometer-registry-prometheus` | Actuator metric을 Prometheus format으로 export한다. |
 | `runtimeOnly postgresql` | compile에는 JDBC driver type이 필요 없고, 실행 시점에 PostgreSQL driver가 필요하다. |
-| `testImplementation spring-boot-starter-test` | app context smoke/spring test를 위한 기본 test stack이다. |
+| `testImplementation spring-boot-starter-test` | app route/OpenAPI 조립 정책의 단위 테스트에 필요하다. |
 
 `app`의 project dependency는 `api`가 아니라 `implementation`이다.
 `app`은 다른 module이 compile-time으로 소비하는 library가 아니라 최종 실행물이다.
 따라서 `app`이 조립한 내부 module 의존성을 외부에 노출할 이유가 없다.
+Test Console처럼 실행 app에 붙는 local-only 도구도 구현은 `ops` module이 소유하고, `app`은 runtime에 조립만 한다.
+Route/security 문자열은 `PostForgeSecurityRoutes`와 `PostForgeOpenApiRoutes`로 분리하고, OpenAPI security requirement는 feature package prefix가 아니라 `@PreAuthorize`와 `OpenApiSecurityPolicy` metadata로 판단한다.
+
+기능 모듈의 error code와 OpenAPI group 설정은 `common`으로 모으지 않고 `<module>.support.error`, `<module>.support.openapi`에 둔다.
+이 `support` 패키지는 해당 모듈 안의 보조 namespace이며, 전역 `support` 모듈처럼 다른 기능 모듈이 의존하는 infrastructure 모듈이 아니다.
+port 구현체는 루트 `port` 패키지에 두지 않고 해당 use case 도메인 안의 `adapter` 또는 `service`에 둔다.
 
 ## `core/build.gradle`
 
@@ -72,6 +78,11 @@ Gradle 의존성 키워드는 모듈 경계를 표현하는 언어다.
 | `api org.springframework:spring-web` | `ErrorCode`가 `HttpStatus`를 public getter로 노출한다. 소비 module도 그 타입을 compile할 수 있어야 한다. |
 | `api org.springframework.data:spring-data-commons` | `PageResponse.from(Page<T>)`가 `Page`를 public method parameter로 노출한다. |
 | `api com.fasterxml.jackson.core:jackson-annotations` | `ErrorResponse`의 Jackson annotation이 public class metadata로 쓰인다. |
+
+`OpenApiSecurityPolicy` annotation은 추가 외부 dependency 없이 feature controller가 문서화 보안 requirement를 명시하기 위한 metadata 계약이다.
+runtime security filter나 SpringDoc 구현은 `core`에 들어오지 않는다.
+`NewsDocumentMetadata`는 collector가 만든 뉴스 문서를 ingest가 자동 게시 후보로 해석하기 위한 typed metadata 계약이다.
+문자열 key 자체는 core 안에 묶고, collector/ingest는 public factory/parser만 사용한다.
 
 `core`에 넣으면 안 되는 것은 다음이다.
 
@@ -93,15 +104,30 @@ MSA 전환 관점에서는 `core`가 "계약만 담은 얇은 module"이어야 �
 | `implementation project(':core')` | `GlobalExceptionHandler`가 `ErrorCode`, `ErrorResponse`, `CustomException`을 사용한다. |
 | `spring-webmvc` | `@RestControllerAdvice`, MVC exception type, `HandlerMethod` 기반 OpenAPI customizer에 필요하다. |
 | `spring-boot-starter-data-redis` | 공통 `RedisTemplate<String, String>` bean 설정을 제공한다. |
-| `springdoc-openapi-starter-webmvc-ui` | OpenAPI metadata, group, security scheme 설정을 제공한다. |
-| `spring-security-core` | `@PreAuthorize` annotation을 읽어 OpenAPI security requirement를 붙인다. |
+| `springdoc-openapi-starter-webmvc-ui` | OpenAPI metadata와 security scheme 설정을 제공한다. |
+| `spring-security-core` | security metadata와 공통 security type을 사용하는 infrastructure 확장에 대비한다. |
 | `compileOnly jakarta.servlet-api` | servlet API는 보통 embedded container/runtime이 제공하므로 support artifact에 implementation으로 묶지 않는다. |
 | `testImplementation spring-boot-starter-test` | infrastructure 설정과 handler unit/slice test에 필요하다. |
 | `testRuntimeOnly jakarta.servlet-api` | support 단독 test runtime에서 servlet type resolution이 필요할 수 있어 test runtime에만 둔다. |
 
 중요한 점은 `support`가 외부 API 연동 module이 아니라는 것이다.
-S3는 `board`, OpenAI는 `ai`, OAuth/Gmail은 `auth`, Naver API는 `crawl`이 소유한다.
+S3는 `board`, OpenAI는 `ai`, OAuth/Gmail은 `auth`, Naver API는 `collector`가 소유한다.
 `support`는 Spring infrastructure glue만 맡는다.
+
+## `messaging/build.gradle`
+
+`messaging`은 공통 outbox infrastructure module이다.
+현재는 독립 module로 먼저 고정하고, 후속 phase에서 도메인 module이 쓰기 트랜잭션 안에서 event envelope을 저장할 수 있게 한다.
+
+| 의존성 | 이유 |
+|--------|------|
+| `java-library` plugin | 후속 phase에서 `OutboxPublisher`, dispatcher contract를 필요한 module에 노출할 수 있는 library module이다. |
+| `spring-boot-starter-data-jpa` | `outbox_events` entity/repository와 relay claim query를 소유한다. |
+| `jackson-databind` | payload object를 JSON 문자열로 직렬화해 outbox에 저장한다. |
+| `testImplementation spring-boot-starter-test` | outbox 상태 전이와 publisher 단위 테스트에 필요하다. |
+
+`messaging`은 도메인 이벤트의 의미를 알지 않는다.
+`CommentCreated`, `CollectedItemCreated` 같은 이벤트 타입과 발행 시점은 각 도메인 module이 결정하고, `messaging`은 저장/상태/재시도/전달 계약만 맡는다.
 
 ## `auth/build.gradle`
 
@@ -113,7 +139,7 @@ S3는 `board`, OpenAI는 `ai`, OAuth/Gmail은 `auth`, Naver API는 `crawl`이 �
 | `implementation project(':core')` | 공통 예외, principal 계약, 응답 타입을 사용한다. |
 | `spring-boot-starter-web` | 인증/프로필/토큰 controller를 제공한다. |
 | `spring-boot-starter-validation` | request DTO validation에 필요하다. |
-| `spring-boot-starter-data-jpa` | `Member` 등 인증 도메인 entity/repository를 소유한다. |
+| `spring-boot-starter-data-jpa` | `Account` 등 인증 도메인 entity/repository를 소유한다. |
 | `spring-boot-starter-data-redis` | refresh token, email verification token/state를 Redis에 저장한다. |
 | `spring-boot-starter-security` | `SecurityFilterChain`, authentication filter/provider, 권한 처리를 소유한다. |
 | `jjwt-api`, `jjwt-impl`, `jjwt-jackson` | JWT 생성/파싱에 필요하다. Jackson codec은 runtime implementation이므로 `runtimeOnly`다. |
@@ -145,6 +171,7 @@ S3는 `board`, OpenAI는 `ai`, OAuth/Gmail은 `auth`, Naver API는 `crawl`이 �
 
 S3를 `support`나 `app`에 두지 않은 이유는 파일 업로드/다운로드가 board 도메인의 use case이기 때문이다.
 외부 adapter는 "그 외부 시스템을 실제로 쓰는 도메인 module"이 소유해야 한다.
+댓글 알림이나 메일 발송은 board가 직접 처리하지 않는다.
 
 ## `ai/build.gradle`
 
@@ -166,18 +193,49 @@ AI는 RAG/vector store와 LLM integration이 핵심이므로 JDBC + Spring AI Pg
 
 ## `ingest/build.gradle`
 
-`ingest`는 문서 적재 API와 internal crawl ingest orchestration을 소유한다.
+`ingest`는 문서 적재 API와 internal collector ingest orchestration을 소유한다.
 중요한 설계 포인트는 `ingest`가 `ai` 구현 module을 직접 의존하지 않는다는 것이다.
 
 | 의존성 | 이유 |
 |--------|------|
 | `implementation project(':core')` | `NewsAnalysisPostPublisher` port와 공통 예외/계약을 사용한다. |
-| `spring-boot-starter-web` | `/ai/documents`, `/internal/crawl/documents` API controller를 제공한다. |
+| `spring-boot-starter-web` | `/ingest/documents`, `/internal/collector/documents` API controller를 제공한다. |
 | `spring-tx` | 문서 저장 use case의 transaction boundary를 표현한다. |
 | Spring AI BOM | `spring-ai-vector-store`와 Spring AI transitive version을 맞춘다. |
 | `spring-ai-vector-store` | `VectorStore` interface만 사용한다. PgVector 구현체는 직접 알지 않는다. |
 | `spring-boot-starter-validation` | ingest request DTO validation에 필요하다. |
 | `testImplementation project(':support')` | internal controller test에서 global exception handler를 사용한다. |
+
+## `collector/build.gradle`
+
+`collector`는 외부 source API 호출, source별 parsing, 수집 중복 판단을 소유한다.
+현재는 app 안에 조립되는 library module이므로 자체 Spring Boot application, Dockerfile, Gradle wrapper를 갖지 않는다.
+
+| 의존성 | 이유 |
+|--------|------|
+| `implementation project(':core')` | 수집 문서를 ingest로 넘기는 `SourceDocumentIngestor` port를 사용한다. |
+| `spring-boot-starter-web` | Naver API 호출용 `RestClient`와 수동 trigger controller를 제공한다. |
+| `spring-boot-starter-data-jpa` | 수집 기록과 source 중복 확인 repository를 소유한다. |
+| `testImplementation spring-boot-starter-test` | collector module unit test에 필요하다. |
+
+## `ops/build.gradle`
+
+`ops`는 제품 도메인이 아니라 로컬 운영/테스트 도구를 소유한다.
+현재 Test Console은 app에 조립되지만, 구현은 app composition root 밖에 둔다.
+
+| 의존성 | 이유 |
+|--------|------|
+| `java-library` plugin | 실행 app이 아닌 library module로 조립된다. |
+| `spring-boot-starter-web` | local-only console page/API controller와 정적 리소스 제공에 필요하다. |
+| `testImplementation spring-boot-starter-test` | controller/service 단위 테스트와 MockMvc 검증에 필요하다. |
+
+`ops`에 넣으면 안 되는 것은 다음이다.
+
+- 제품 도메인 로직
+- 인증/게시판/AI/수집 정책 구현
+- 외부 운영 플랫폼 연동을 위한 무거운 dependency
+
+`ops`는 쉽게 제거하거나 비활성화할 수 있는 운영 보조 module이어야 한다.
 
 `ingest`에서 일부러 뺀 것은 다음이다.
 
@@ -187,6 +245,7 @@ AI는 RAG/vector store와 LLM integration이 핵심이므로 JDBC + Spring AI Pg
 
 이 구조 덕분에 `ingest`는 module 단독 test에서 AI 구현 없이도 검증된다.
 MSA 전환 시에는 `NewsAnalysisPostPublisher` 구현을 Java bean에서 HTTP adapter 또는 message adapter로 바꾸면 된다.
+collector와 ingest 사이의 `NewsDocumentMetadata`도 HTTP request schema 또는 message payload schema로 승격할 수 있는 후보 계약이다.
 
 ## Review Checklist
 
@@ -202,4 +261,4 @@ MSA 전환 시에는 `NewsAnalysisPostPublisher` 구현을 Java bean에서 HTTP 
 
 원칙은 단순하다.
 의존성은 "쓰는 곳"에 둔다.
-계약은 `core`, Spring infrastructure는 `support`, 실행 조립은 `app`, 외부 adapter는 해당 feature module이 소유한다.
+계약은 `core`, Spring infrastructure는 `support`, 실행 조립은 `app`, 운영 보조 도구는 `ops`, 외부 adapter는 해당 feature module이 소유한다.

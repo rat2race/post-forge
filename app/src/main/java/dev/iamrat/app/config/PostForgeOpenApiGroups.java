@@ -1,6 +1,5 @@
 package dev.iamrat.app.config;
 
-import static dev.iamrat.support.openapi.OpenApiConfig.INTERNAL_API_KEY_SECURITY_SCHEME;
 import static dev.iamrat.support.openapi.OpenApiConfig.JWT_SECURITY_SCHEME;
 
 import dev.iamrat.core.global.security.OpenApiSecurityPolicy;
@@ -72,7 +71,6 @@ public class PostForgeOpenApiGroups {
     private String schemeName(OpenApiSecurityPolicy.Scheme scheme) {
         return switch (scheme) {
             case JWT -> JWT_SECURITY_SCHEME;
-            case INTERNAL_API_KEY -> INTERNAL_API_KEY_SECURITY_SCHEME;
         };
     }
 }

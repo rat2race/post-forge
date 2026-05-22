@@ -11,7 +11,6 @@ public @interface OpenApiSecurityPolicy {
     Scheme[] value();
 
     enum Scheme {
-        JWT,
-        INTERNAL_API_KEY
+        JWT
     }
 }

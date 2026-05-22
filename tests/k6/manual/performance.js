@@ -17,7 +17,7 @@ const READ_P95_MS = envNumber("READ_P95_MS", 500);
 const WRITE_P95_MS = envNumber("WRITE_P95_MS", 1000);
 const SEARCH_KEYWORD = envValue("SEARCH_KEYWORD", "Post");
 const PERF_POST_ID = envValue("PERF_POST_ID", "");
-const PERF_USER_ID = envValue("PERF_USER_ID", "");
+const PERF_USERNAME = envValue("PERF_USERNAME", envValue("PERF_USER_ID", ""));
 const PERF_PASSWORD = envValue("PERF_PASSWORD", "");
 const RUN_AUTH_FLOW = envFlag("RUN_AUTH_FLOW", false);
 
@@ -92,13 +92,13 @@ export function setup() {
   }
 
   if (RUN_AUTH_FLOW) {
-    if (!PERF_USER_ID || !PERF_PASSWORD) {
-      fail("RUN_AUTH_FLOW=true requires PERF_USER_ID and PERF_PASSWORD. Do not hardcode credentials in this script.");
+    if (!PERF_USERNAME || !PERF_PASSWORD) {
+      fail("RUN_AUTH_FLOW=true requires PERF_USERNAME and PERF_PASSWORD. Do not hardcode credentials in this script.");
     }
 
     const loginRes = http.post(
       `${BASE_URL}/auth/login`,
-      JSON.stringify({ userId: PERF_USER_ID, password: PERF_PASSWORD }),
+      JSON.stringify({ username: PERF_USERNAME, password: PERF_PASSWORD }),
       {
         headers: JSON_HEADERS,
         tags: { name: "SETUP POST /auth/login" },
@@ -111,7 +111,7 @@ export function setup() {
     });
 
     if (!loginBody?.accessToken) {
-      fail(`Login failed for PERF_USER_ID=${PERF_USER_ID}. Seed a local user or provide valid local credentials.`);
+      fail(`Login failed for PERF_USERNAME=${PERF_USERNAME}. Seed a local user or provide valid local credentials.`);
     }
 
     data.authHeader = `${loginBody.grantType || "Bearer"} ${loginBody.accessToken}`;

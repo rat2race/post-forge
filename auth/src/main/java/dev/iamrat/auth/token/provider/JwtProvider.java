@@ -2,7 +2,7 @@ package dev.iamrat.auth.token.provider;
 
 import dev.iamrat.auth.support.error.AuthErrorCode;
 import dev.iamrat.core.global.exception.CustomException;
-import dev.iamrat.auth.login.dto.CustomUserDetails;
+import dev.iamrat.auth.security.dto.AuthenticatedAccount;
 import dev.iamrat.auth.account.entity.Account;
 import dev.iamrat.auth.account.service.AccountService;
 import dev.iamrat.auth.token.dto.JwtResponse;
@@ -27,12 +27,11 @@ public class JwtProvider {
     private final JwtService jwtService;
     private final AccountService accountService;
 
-    public JwtResponse createToken(String userId, String nickname,
-                                   Collection<? extends GrantedAuthority> authorities) {
-        String accessToken = jwtService.generateAccessToken(userId, nickname, authorities);
-        String refreshToken = jwtService.generateRefreshToken(userId);
+    public JwtResponse createToken(Long accountId, Collection<? extends GrantedAuthority> authorities) {
+        String accessToken = jwtService.generateAccessToken(accountId, authorities);
+        String refreshToken = jwtService.generateRefreshToken(accountId);
 
-        jwtService.saveRefreshToken(userId, refreshToken);
+        jwtService.saveRefreshToken(accountId, refreshToken);
 
         return JwtResponse.builder()
             .grantType("Bearer")
@@ -42,16 +41,19 @@ public class JwtProvider {
     }
 
     public JwtResponse reissueToken(String refreshToken) {
-        String userId = jwtService.parseClaims(refreshToken).getSubject();
+        Long accountId = parseAccountId(jwtService.parseClaims(refreshToken).getSubject());
 
-        jwtService.validateRefreshToken(userId, refreshToken);
+        jwtService.validateRefreshToken(accountId, refreshToken);
 
-        Account account = accountService.findByUserId(userId);
+        Account account = accountService.findWithRolesById(accountId);
+        if (!account.isActive()) {
+            throw new CustomException(AuthErrorCode.ACCOUNT_NOT_ACTIVE);
+        }
 
-        String newAccessToken = jwtService.generateAccessToken(userId, account.getNickname(), account.getAuthorities());
-        String newRefreshToken = jwtService.generateRefreshToken(userId);
+        String newAccessToken = jwtService.generateAccessToken(accountId, account.getAuthorities());
+        String newRefreshToken = jwtService.generateRefreshToken(accountId);
 
-        jwtService.saveRefreshToken(userId, newRefreshToken);
+        jwtService.saveRefreshToken(accountId, newRefreshToken);
         
         return JwtResponse.builder()
             .grantType("Bearer")
@@ -60,39 +62,40 @@ public class JwtProvider {
             .build();
     }
     
-    public void deleteToken(String userId) {
-        jwtService.deleteRefreshToken(userId);
+    public void deleteToken(Long accountId) {
+        jwtService.deleteRefreshToken(accountId);
     }
     
     public Authentication resolveAuthentication(String token) {
         Claims claims = jwtService.parseClaims(token);
-        CustomUserDetails principal = buildUserDetails(claims);
+        Long accountId = parseAccountId(claims.getSubject());
+        Collection<? extends GrantedAuthority> authorities = parseAuthorities(claims);
  
-        log.debug("[JWT] UserDetails 조회 성공 - authorities={}", principal.getAuthorities());
+        log.debug("[JWT] Authentication 생성 성공 - accountId={}, authorities={}", accountId, authorities);
         
         return UsernamePasswordAuthenticationToken.authenticated(
-            principal, token, principal.getAuthorities()
+            new AuthenticatedAccount(accountId), null, authorities
         );
     }
     
-    private CustomUserDetails buildUserDetails(Claims claims) {
-        String userId = claims.getSubject();
-        
-        if (userId == null || userId.isBlank()) {
-            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
-        }
-        
-        log.debug("[JWT] Claims 파싱 성공 - subject={}", userId);
-        
-        String nickname = claims.get("nickname", String.class);
+    private Collection<? extends GrantedAuthority> parseAuthorities(Claims claims) {
         List<?> rawRoles = claims.get("roles", List.class);
         
-        Collection<? extends GrantedAuthority> authorities = rawRoles != null
+        return rawRoles != null
             ? rawRoles.stream()
                 .map(role -> new SimpleGrantedAuthority(String.valueOf(role)))
                 .collect(Collectors.toList())
             : Collections.emptyList();
-        
-        return new CustomUserDetails(userId, "", nickname, authorities);
+    }
+
+    private Long parseAccountId(String subject) {
+        if (subject == null || subject.isBlank()) {
+            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
+        }
+        try {
+            return Long.valueOf(subject);
+        } catch (NumberFormatException e) {
+            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
+        }
     }
 }

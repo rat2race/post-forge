@@ -2,6 +2,7 @@ package dev.iamrat.auth.register.service;
 
 import dev.iamrat.auth.support.error.AuthErrorCode;
 import dev.iamrat.auth.email.service.EmailVerificationService;
+import dev.iamrat.auth.support.normalizer.EmailNormalizer;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.auth.account.entity.Account;
 import dev.iamrat.auth.account.service.AccountService;
@@ -18,25 +19,28 @@ public class RegisterService {
 
     @Transactional
     public Long register(RegisterRequest request) {
+        String normalizedEmail = EmailNormalizer.normalize(request.email());
 
-        if (!emailVerificationService.isEmailVerified(request.email())) {
+        if (!emailVerificationService.isEmailVerified(normalizedEmail)) {
             throw new CustomException(AuthErrorCode.EMAIL_NOT_VERIFIED);
         }
 
-        if (accountService.existsByUserId(request.userId())) {
-            throw new CustomException(AuthErrorCode.DUPLICATE_ID);
+        if (accountService.existsByUsername(request.username())) {
+            throw new CustomException(AuthErrorCode.DUPLICATE_USERNAME);
         }
 
-        Account account = accountService.createAccount(
-            request.userId(),
+        if (accountService.existsByNickname(request.nickname())) {
+            throw new CustomException(AuthErrorCode.DUPLICATE_NICKNAME);
+        }
+
+        Account account = accountService.createGeneralAccount(
+            request.username(),
             request.password(),
-            request.email(),
-            request.nickname(),
-            "LOCAL",
-            null
+            normalizedEmail,
+            request.nickname()
         );
 
-        emailVerificationService.removeVerifiedEmail(request.email());
+        emailVerificationService.removeVerifiedEmail(normalizedEmail);
 
         return account.getId();
     }

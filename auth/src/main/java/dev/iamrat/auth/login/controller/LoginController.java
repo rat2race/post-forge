@@ -52,7 +52,7 @@ public class LoginController {
 	@PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 	public ResponseEntity<MessageResponse> logout(@AuthenticationPrincipal UserPrincipal userDetails,
 			HttpServletResponse response) {
-		loginService.logout(userDetails.getUserId());
+		loginService.logout(userDetails.getAccountId());
 		cookieProvider.removeRefreshTokenCookie(response);
 		return ResponseEntity.ok(MessageResponse.of("로그아웃되었습니다."));
 	}

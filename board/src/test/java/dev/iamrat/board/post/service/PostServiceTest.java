@@ -6,11 +6,15 @@ import dev.iamrat.board.like.dto.LikeResponse;
 import dev.iamrat.board.like.post.service.PostLikeService;
 import dev.iamrat.board.like.support.LikeRequestGuard;
 import dev.iamrat.board.post.dto.PostDetailResponse;
+import dev.iamrat.board.post.dto.PostSummaryResponse;
 import dev.iamrat.board.post.entity.Post;
 import dev.iamrat.board.post.repository.PostRepository;
+import dev.iamrat.core.account.AccountProfile;
+import dev.iamrat.core.account.AccountProfileReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -47,8 +51,29 @@ class PostServiceTest {
     @Mock
     private ViewCountService viewCountService;
 
+    @Mock
+    private AccountProfileReader accountProfileReader;
+
     @InjectMocks
     private PostService postService;
+
+    @Test
+    @DisplayName("게시글 생성 시 principal 값이 아니라 account profile 포트의 닉네임을 저장한다")
+    void savePost_usesAccountProfileNickname() {
+        given(accountProfileReader.getProfile(1L)).willReturn(new AccountProfile(1L, "포트닉네임"));
+
+        PostSummaryResponse response = postService.savePost(
+            "title",
+            "content",
+            1L,
+            List.of()
+        );
+
+        ArgumentCaptor<Post> postCaptor = ArgumentCaptor.forClass(Post.class);
+        verify(postRepository).save(postCaptor.capture());
+        assertThat(postCaptor.getValue().getNickname()).isEqualTo("포트닉네임");
+        assertThat(response.nickname()).isEqualTo("포트닉네임");
+    }
 
     @Test
     @DisplayName("익명 사용자가 게시글을 읽을 때 조회수 증가는 건너뛴다")
@@ -60,7 +85,7 @@ class PostServiceTest {
             .content("content")
             .summary("summary")
             .tags(List.of("tag"))
-            .userId("author")
+            .accountId(1L)
             .nickname("writer")
             .build();
 
@@ -95,7 +120,7 @@ class PostServiceTest {
     }
 
     private TransactionAttribute getTransactionAttribute(String methodName) throws NoSuchMethodException {
-        Method method = PostService.class.getMethod(methodName, Long.class, String.class);
+        Method method = PostService.class.getMethod(methodName, Long.class, Long.class);
         return new AnnotationTransactionAttributeSource()
             .getTransactionAttribute(method, PostService.class);
     }

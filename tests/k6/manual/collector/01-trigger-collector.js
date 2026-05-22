@@ -4,9 +4,9 @@ import { Counter } from "k6/metrics";
 
 const BASE_URL = envValue("BASE_URL", "");
 const COLLECTOR_SOURCE = envValue("COLLECTOR_SOURCE", "naver-news");
-const INTERNAL_API_KEY = envValue(
-  "COLLECTOR_INTERNAL_API_KEY",
-  envValue("INTERNAL_API_KEY", ""),
+const ACCESS_TOKEN = envValue(
+  "COLLECTOR_ACCESS_TOKEN",
+  envValue("ACCESS_TOKEN", ""),
 );
 const COLLECTOR_VUS = envNumber("COLLECTOR_VUS", 1);
 const COLLECTOR_ITERATIONS = envNumber("COLLECTOR_ITERATIONS", 1);
@@ -47,8 +47,8 @@ export default function () {
     fail("BASE_URL is empty. Set BASE_URL=http://localhost:8080.");
   }
 
-  if (!INTERNAL_API_KEY) {
-    fail("Set COLLECTOR_INTERNAL_API_KEY or INTERNAL_API_KEY for X-Internal-Api-Key.");
+  if (!ACCESS_TOKEN) {
+    fail("Set COLLECTOR_ACCESS_TOKEN or ACCESS_TOKEN for Authorization: Bearer.");
   }
 
   group("collector trigger", () => {
@@ -58,7 +58,7 @@ export default function () {
       {
         headers: {
           Accept: "application/json",
-          "X-Internal-Api-Key": INTERNAL_API_KEY,
+          Authorization: `Bearer ${ACCESS_TOKEN}`,
         },
         tags: {
           name: "POST /collector/{source}",

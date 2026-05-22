@@ -17,6 +17,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -51,6 +52,21 @@ class EmailVerificationControllerTest {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("인증 메일이 발송되었습니다."));
+        }
+
+        @Test
+        @DisplayName("인증 메일 요청의 이메일은 컨트롤러 입력 경계에서 정규화된다")
+        void send_mixedCaseEmail_normalizesBeforeServiceCall() throws Exception {
+            mockMvc.perform(post("/auth/email/send")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .characterEncoding("utf-8")
+                    .content("""
+                        {"email":" Tester@Test.COM "}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("인증 메일이 발송되었습니다."));
+
+            verify(emailVerificationService).sendVerificationEmail("tester@test.com");
         }
         
         @Test

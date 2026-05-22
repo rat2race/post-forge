@@ -31,7 +31,7 @@ REPORT_DIR="docs/performance/manual-runs/$RUN_ID"
 mkdir -p "$REPORT_DIR"
 
 BASE_URL=http://127.0.0.1:8080 \
-PERF_USER_ID=perfpost01 \
+PERF_USERNAME=perfpost01 \
 PERF_PASSWORD="$PERF_PASSWORD" \
 TEST_SECONDS=60 \
 API_VUS=1 \

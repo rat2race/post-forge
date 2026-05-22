@@ -59,7 +59,6 @@ import static org.mockito.BDDMockito.willAnswer;
 @SpringBootTest(classes = SecurityConfigRegressionTest.TestApp.class)
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-    "internal.api-key=test-internal-key",
     "monitoring.username=monitor",
     "monitoring.password=monitor-secret"
 })
@@ -210,21 +209,17 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
-    @DisplayName("AI API는 내부 API 키로 접근을 허용한다")
-    void aiApi_allowsInternalApiKey() throws Exception {
-        mockMvc.perform(get("/ai/ping")
-                .header("X-Internal-Api-Key", "test-internal-key"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("ai"));
+    @DisplayName("AI API는 익명 사용자를 차단한다")
+    void aiApi_rejectsAnonymousAccess() throws Exception {
+        mockMvc.perform(get("/ai/ping"))
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
-    @DisplayName("Ingest API는 내부 API 키로 접근을 허용한다")
-    void ingestApi_allowsInternalApiKey() throws Exception {
-        mockMvc.perform(get("/ingest/ping")
-                .header("X-Internal-Api-Key", "test-internal-key"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("ingest"));
+    @DisplayName("Ingest API는 익명 사용자를 차단한다")
+    void ingestApi_rejectsAnonymousAccess() throws Exception {
+        mockMvc.perform(get("/ingest/ping"))
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -273,14 +268,12 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
-    @DisplayName("internal collector ingest는 내부 API 키로 허용한다")
-    void internalCollectorDocuments_allowsInternalApiKey() throws Exception {
+    @DisplayName("internal collector ingest는 익명 사용자를 차단한다")
+    void internalCollectorDocuments_rejectsAnonymousAccess() throws Exception {
         mockMvc.perform(post("/internal/collector/documents")
-                .header("X-Internal-Api-Key", "test-internal-key")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("[]"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("internal-collected"));
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -41,10 +41,10 @@ class PostLikeServiceTest {
     void like_whenAlreadyLiked_returnsCurrentState() {
         Long postId = 1L;
 
-        given(postLikeRepository.existsByPost_IdAndUserId(postId, "user1")).willReturn(true);
+        given(postLikeRepository.existsByPost_IdAndAccountId(postId, 1L)).willReturn(true);
         given(postLikeRepository.countByPost_Id(postId)).willReturn(4L);
 
-        LikeResponse response = postLikeService.like(postId, "user1");
+        LikeResponse response = postLikeService.like(postId, 1L);
 
         assertThat(response.isLiked()).isTrue();
         assertThat(response.likeCount()).isEqualTo(4L);
@@ -56,13 +56,13 @@ class PostLikeServiceTest {
     @DisplayName("좋아요 상태가 아니면 DB에 저장하고 true를 반환한다")
     void like_whenNotLiked_savesLike() {
         Long postId = 2L;
-        Post postRef = Post.builder().id(postId).title("title").content("content").userId("author").build();
+        Post postRef = Post.builder().id(postId).title("title").content("content").accountId(9L).build();
 
-        given(postLikeRepository.existsByPost_IdAndUserId(postId, "user2")).willReturn(false);
+        given(postLikeRepository.existsByPost_IdAndAccountId(postId, 2L)).willReturn(false);
         given(postRepository.getReferenceById(postId)).willReturn(postRef);
         given(postLikeRepository.countByPost_Id(postId)).willReturn(5L);
 
-        LikeResponse response = postLikeService.like(postId, "user2");
+        LikeResponse response = postLikeService.like(postId, 2L);
 
         assertThat(response.isLiked()).isTrue();
         assertThat(response.likeCount()).isEqualTo(5L);
@@ -70,7 +70,7 @@ class PostLikeServiceTest {
         ArgumentCaptor<PostLike> likeCaptor = ArgumentCaptor.forClass(PostLike.class);
         verify(postLikeRepository).save(likeCaptor.capture());
         assertThat(likeCaptor.getValue().getPost()).isEqualTo(postRef);
-        assertThat(likeCaptor.getValue().getUserId()).isEqualTo("user2");
+        assertThat(likeCaptor.getValue().getAccountId()).isEqualTo(2L);
         verify(postRepository).updateLikeCount(postId, 5L);
     }
 
@@ -79,10 +79,10 @@ class PostLikeServiceTest {
     void unlike_removesLike() {
         Long postId = 9L;
 
-        given(postLikeRepository.deleteByPost_IdAndUserId(postId, "user9")).willReturn(1L);
+        given(postLikeRepository.deleteByPost_IdAndAccountId(postId, 9L)).willReturn(1L);
         given(postLikeRepository.countByPost_Id(postId)).willReturn(2L);
 
-        LikeResponse response = postLikeService.unlike(postId, "user9");
+        LikeResponse response = postLikeService.unlike(postId, 9L);
 
         assertThat(response.isLiked()).isFalse();
         assertThat(response.likeCount()).isEqualTo(2L);
@@ -95,9 +95,9 @@ class PostLikeServiceTest {
         Long postId = 3L;
 
         given(postLikeRepository.countByPost_Id(postId)).willReturn(7L);
-        given(postLikeRepository.existsByPost_IdAndUserId(postId, "user3")).willReturn(true);
+        given(postLikeRepository.existsByPost_IdAndAccountId(postId, 3L)).willReturn(true);
 
-        LikeResponse response = postLikeService.getLikeInfo(postId, "user3");
+        LikeResponse response = postLikeService.getLikeInfo(postId, 3L);
 
         assertThat(response.isLiked()).isTrue();
         assertThat(response.likeCount()).isEqualTo(7L);
@@ -126,9 +126,9 @@ class PostLikeServiceTest {
     void getLikedPostIds_returnsLikedIds() {
         List<Long> postIds = List.of(10L, 20L);
 
-        given(postLikeRepository.findLikedPostIdsByUserIdAndPostIds("user1", postIds)).willReturn(Set.of(20L));
+        given(postLikeRepository.findLikedPostIdsByAccountIdAndPostIds(1L, postIds)).willReturn(Set.of(20L));
 
-        Set<Long> result = postLikeService.getLikedPostIds(postIds, "user1");
+        Set<Long> result = postLikeService.getLikedPostIds(postIds, 1L);
 
         assertThat(result).containsExactly(20L);
     }

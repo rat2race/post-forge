@@ -50,7 +50,7 @@ class LoginServiceTest {
     @DisplayName("로그인 성공 시 보호 정책을 확인하고 실패 카운터를 초기화한다")
     void login_success_clearsFailureCounter() {
         LoginRequest request = request();
-        Authentication authentication = authentication("testuser1", "tester");
+        Authentication authentication = authentication();
         JwtResponse jwtResponse = JwtResponse.builder()
             .grantType("Bearer")
             .accessToken("access-token")
@@ -58,7 +58,7 @@ class LoginServiceTest {
             .build();
 
         given(authenticationManager.authenticate(any())).willReturn(authentication);
-        given(jwtProvider.createToken(eq("testuser1"), eq("tester"), any())).willReturn(jwtResponse);
+        given(jwtProvider.createToken(eq(1L), any())).willReturn(jwtResponse);
 
         JwtResponse result = loginService.login(request, "127.0.0.1");
 
@@ -81,7 +81,7 @@ class LoginServiceTest {
         verify(loginAttemptGuard).guard("testuser1", "127.0.0.1");
         verify(loginAttemptGuard).recordFailure("testuser1");
         verify(loginAttemptGuard, never()).clearFailure("testuser1");
-        verify(jwtProvider, never()).createToken(any(), any(), any());
+        verify(jwtProvider, never()).createToken(any(), any());
     }
 
     @Test
@@ -100,17 +100,17 @@ class LoginServiceTest {
 
         verify(loginAttemptGuard).guard("testuser1", "127.0.0.1");
         verify(loginAttemptGuard).recordFailure("testuser1");
-        verify(jwtProvider, never()).createToken(any(), any(), any());
+        verify(jwtProvider, never()).createToken(any(), any());
     }
 
     private LoginRequest request() {
         return new LoginRequest("testuser1", "Test1234!");
     }
 
-    private Authentication authentication(String userId, String nickname) {
+    private Authentication authentication() {
         List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
         return UsernamePasswordAuthenticationToken.authenticated(
-            new CustomUserDetails(userId, "", nickname, authorities),
+            new CustomUserDetails(1L, "testuser1", "", authorities),
             null,
             authorities
         );

@@ -1,6 +1,12 @@
 package dev.iamrat.core.global.security;
 
-public interface UserPrincipal {
-    String getUserId();
-    String getNickname();
+import java.security.Principal;
+
+public interface UserPrincipal extends Principal {
+    Long getAccountId();
+
+    @Override
+    default String getName() {
+        return String.valueOf(getAccountId());
+    }
 }

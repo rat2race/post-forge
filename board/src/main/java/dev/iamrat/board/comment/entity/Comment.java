@@ -50,10 +50,10 @@ public class Comment extends AuditingFields {
     @Column(nullable = false, length = 500)
     private String content;
 
-    @Column(name = "user_id", nullable = false, updatable = false, length = 100)
-    private String userId;
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private Long accountId;
 
-    @Column(name = "nickname", length = 50)
+    @Column(name = "nickname", nullable = false, length = 50)
     private String nickname;
 
     @ManyToOne(fetch = FetchType.LAZY)

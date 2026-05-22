@@ -14,17 +14,17 @@ import java.util.Set;
 @Repository
 public interface PostLikeRepository extends JpaRepository<PostLike, Long> {
 
-    boolean existsByPost_IdAndUserId(Long postId, String userId);
+    boolean existsByPost_IdAndAccountId(Long postId, Long accountId);
 
     long countByPost_Id(Long postId);
 
     @Query("SELECT pl.post.id, COUNT(pl) FROM PostLike pl WHERE pl.post.id IN :postIds GROUP BY pl.post.id")
     List<Object[]> countByPostIds(@Param("postIds") List<Long> postIds);
 
-    @Query("SELECT pl.post.id FROM PostLike pl WHERE pl.userId = :userId AND pl.post.id IN :postIds")
-    Set<Long> findLikedPostIdsByUserIdAndPostIds(@Param("userId") String userId, @Param("postIds") List<Long> postIds);
+    @Query("SELECT pl.post.id FROM PostLike pl WHERE pl.accountId = :accountId AND pl.post.id IN :postIds")
+    Set<Long> findLikedPostIdsByAccountIdAndPostIds(@Param("accountId") Long accountId, @Param("postIds") List<Long> postIds);
 
     @Modifying
     @Transactional
-    long deleteByPost_IdAndUserId(Long postId, String userId);
+    long deleteByPost_IdAndAccountId(Long postId, Long accountId);
 }

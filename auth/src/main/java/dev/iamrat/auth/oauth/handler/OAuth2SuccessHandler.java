@@ -27,9 +27,9 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
                                         Authentication authentication) throws IOException {
         try {
             UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
-            log.info("OAuth2 로그인 성공: userId={}", principal.getUserId());
+            log.info("OAuth2 로그인 성공: accountId={}", principal.getAccountId());
 
-            String code = oAuth2CodeService.createCode(principal.getUserId());
+            String code = oAuth2CodeService.createCode(principal.getAccountId());
 
             String redirectUrl = String.format(
                     "%s?code=%s",

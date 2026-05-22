@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.iamrat.core.global.error.CommonErrorCode;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.support.web.GlobalExceptionHandler;
-import dev.iamrat.auth.login.dto.CustomUserDetails;
+import dev.iamrat.auth.security.dto.AuthenticatedAccount;
 import dev.iamrat.auth.login.dto.LoginRequest;
 import dev.iamrat.auth.login.service.LoginService;
 import dev.iamrat.auth.token.dto.JwtResponse;
@@ -31,6 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willDoNothing;
@@ -57,7 +58,7 @@ class LoginControllerTest {
     CookieProvider cookieProvider;
     
     private LoginRequest createValidLoginRequest() {
-        return new LoginRequest("testuser1", "Test1234!");  // userId, password
+        return new LoginRequest("testuser1", "Test1234!");
     }
     
     private JwtResponse createTokenResponse() {
@@ -116,9 +117,9 @@ class LoginControllerTest {
         
         static Stream<Arguments> loginBusinessExceptions() {
             return Stream.of(
-                Arguments.of("아이디가 빈 값이면 400을 반환한다", "userId", new LoginRequest("", "Test1234!")),
-                Arguments.of("아이디가 4자 미만이면 400을 반환한다", "userId", new LoginRequest("abc", "Test1234!")),
-                Arguments.of("아이디에 특수문자가 포함되면 400을 반환한다", "userId", new LoginRequest("testuser1*^_^*", "Test1234!")),
+                Arguments.of("username이 빈 값이면 400을 반환한다", "username", new LoginRequest("", "Test1234!")),
+                Arguments.of("username이 4자 미만이면 400을 반환한다", "username", new LoginRequest("abc", "Test1234!")),
+                Arguments.of("username에 특수문자가 포함되면 400을 반환한다", "username", new LoginRequest("testuser1*^_^*", "Test1234!")),
                 Arguments.of("비밀번호가 빈 값이면 400을 반환한다", "password", new LoginRequest("testuser1", ""))
             );
         }
@@ -164,8 +165,8 @@ class LoginControllerTest {
         @Test
         @DisplayName("인증된 사용자가 로그아웃하면 200을 반환한다")
         void logout_authenticatedUser_returns200() throws Exception {
-            willDoNothing().given(loginService).logout(anyString());
-            SecurityContextHolder.getContext().setAuthentication(userAuthentication("testuser1"));
+            willDoNothing().given(loginService).logout(anyLong());
+            SecurityContextHolder.getContext().setAuthentication(userAuthentication());
 
             try {
                 mockMvc.perform(post("/auth/logout"))
@@ -177,11 +178,11 @@ class LoginControllerTest {
         }
     }
 
-    private UsernamePasswordAuthenticationToken userAuthentication(String userId) {
+    private UsernamePasswordAuthenticationToken userAuthentication() {
         List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
         return UsernamePasswordAuthenticationToken.authenticated(
-            new CustomUserDetails(userId, "", "테스트유저", authorities),
-            "",
+            new AuthenticatedAccount(1L),
+            null,
             authorities
         );
     }

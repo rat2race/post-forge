@@ -14,21 +14,28 @@ public record KakaoUserInfo(
     public KakaoUserInfo(Map<String, Object> attributes) {
         this(
             attributes,
-            attributes.getOrDefault("kakao_account", Collections.emptyMap()) instanceof Map
-                ? (Map<String, Object>) attributes.get("kakao_account")
-                : Collections.emptyMap(),
+            extractKakaoAccount(attributes),
             extractProfile(attributes)
         );
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> extractProfile(Map<String, Object> attributes) {
+    private static Map<String, Object> extractKakaoAccount(Map<String, Object> attributes) {
+        if (attributes == null) {
+            return Collections.emptyMap();
+        }
         Object account = attributes.get("kakao_account");
-        if (account instanceof Map<?, ?> accountMap) {
-            Object prof = accountMap.get("profile");
-            if (prof instanceof Map<?, ?>) {
-                return (Map<String, Object>) prof;
-            }
+        return account instanceof Map<?, ?>
+            ? (Map<String, Object>) account
+            : Collections.emptyMap();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> extractProfile(Map<String, Object> attributes) {
+        Map<String, Object> account = extractKakaoAccount(attributes);
+        Object profile = account.get("profile");
+        if (profile instanceof Map<?, ?>) {
+            return (Map<String, Object>) profile;
         }
         return Collections.emptyMap();
     }

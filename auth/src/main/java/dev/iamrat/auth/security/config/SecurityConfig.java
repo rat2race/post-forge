@@ -1,11 +1,9 @@
 package dev.iamrat.auth.security.config;
 
 import dev.iamrat.auth.oauth.service.CustomOAuth2UserService;
-import dev.iamrat.auth.security.filter.InternalApiKeyFilter;
 import dev.iamrat.auth.token.filter.JwtAuthenticationFilter;
 import dev.iamrat.auth.token.provider.JwtProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,7 +44,6 @@ public class SecurityConfig {
     @Order(1)
     SecurityFilterChain securityFilterChain(
         HttpSecurity http,
-        InternalApiKeyFilter internalApiKeyFilter,
         JwtAuthenticationFilter jwtAuthenticationFilter
     ) throws Exception {
         return http
@@ -70,7 +67,6 @@ public class SecurityConfig {
                 .successHandler(oauth2SuccessHandler)
                 .failureHandler(oauth2FailureHandler)
             )
-            .addFilterBefore(internalApiKeyFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .build();
     }
@@ -78,13 +74,6 @@ public class SecurityConfig {
     @Bean
     JwtAuthenticationFilter jwtAuthenticationFilter(JwtProvider jwtProvider) {
         return new JwtAuthenticationFilter(jwtProvider);
-    }
-
-    @Bean
-    InternalApiKeyFilter internalApiKeyFilter(
-        @Value("${internal.api-key}") String internalApiKey
-    ) {
-        return new InternalApiKeyFilter(internalApiKey);
     }
 
     @Bean

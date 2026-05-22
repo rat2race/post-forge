@@ -12,11 +12,9 @@ These scripts are manual, opt-in checks for collector endpoints. They can trigge
 
 ```bash
 BASE_URL=http://127.0.0.1:8080 \
-INTERNAL_API_KEY="$INTERNAL_API_KEY" \
+ACCESS_TOKEN="$ACCESS_TOKEN" \
 COLLECTOR_SOURCE=naver-news \
 COLLECTOR_VUS=1 \
 COLLECTOR_ITERATIONS=1 \
 k6 run tests/k6/manual/collector/01-trigger-collector.js
 ```
-
-Use `COLLECTOR_INTERNAL_API_KEY` when you want this script to use a collector-only secret instead of the shared `INTERNAL_API_KEY` shell variable.

@@ -24,10 +24,10 @@ import org.hibernate.annotations.OnDeleteAction;
 @Table(
     name = "comment_like",
     uniqueConstraints = @UniqueConstraint(
-        name = "uk_comment_like_comment_user",
-        columnNames = {"comment_id", "user_id"}
+        name = "uk_comment_like_comment_account",
+        columnNames = {"comment_id", "account_id"}
     ),
-    indexes = @Index(name = "idx_comment_like_user_comment", columnList = "user_id, comment_id")
+    indexes = @Index(name = "idx_comment_like_account_comment", columnList = "account_id, comment_id")
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -44,13 +44,13 @@ public class CommentLike extends AuditingFields {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Comment comment;
 
-    @Column(name = "user_id", nullable = false, length = 100)
-    private String userId;
+    @Column(name = "account_id", nullable = false)
+    private Long accountId;
 
-    public static CommentLike of(Comment comment, String userId) {
+    public static CommentLike of(Comment comment, Long accountId) {
         return CommentLike.builder()
             .comment(comment)
-            .userId(userId)
+            .accountId(accountId)
             .build();
     }
 

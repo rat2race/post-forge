@@ -8,8 +8,7 @@ import java.util.Collection;
 import java.util.Map;
 
 public record CustomOAuth2User(
-    String userId,
-    String nickname,
+    Long accountId,
     Map<String, Object> attributes,
     Collection<? extends GrantedAuthority> authorities
 ) implements OAuth2User, UserPrincipal {
@@ -26,16 +25,11 @@ public record CustomOAuth2User(
     
     @Override
     public String getName() {
-        return userId;
+        return String.valueOf(accountId);
     }
     
     @Override
-    public String getUserId() {
-        return userId;
-    }
-    
-    @Override
-    public String getNickname() {
-        return nickname;
+    public Long getAccountId() {
+        return accountId;
     }
 }

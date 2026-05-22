@@ -13,6 +13,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
+import java.util.concurrent.TimeUnit;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
@@ -53,6 +55,27 @@ class EmailVerificationServiceTest {
     }
 
     @Test
+    @DisplayName("인증 메일 발송 시 이메일을 정규화해서 중복 확인, 토큰 저장, 발송에 사용한다")
+    void sendEmail_normalizesEmail() {
+        String rawEmail = " Tester@Test.COM ";
+        String normalizedEmail = "tester@test.com";
+
+        given(accountRepository.existsByEmail(normalizedEmail)).willReturn(false);
+        given(redisTemplate.opsForValue()).willReturn(valueOperations);
+
+        emailVerificationService.sendVerificationEmail(rawEmail);
+
+        verify(accountRepository).existsByEmail(normalizedEmail);
+        verify(valueOperations).set(
+            startsWith("email_verify_token:"),
+            eq(normalizedEmail),
+            eq(30L),
+            eq(TimeUnit.MINUTES)
+        );
+        verify(emailService).sendVerificationEmail(eq(normalizedEmail), anyString());
+    }
+
+    @Test
     @DisplayName("올바른 토큰이 아니면 EMAIL_CODE_NOT_FOUND 예외를 발생한다")
     void verify_invalidToken_throwsCodeNotFound() {
         String token = "쓰레기-토큰-입니다";
@@ -71,14 +94,15 @@ class EmailVerificationServiceTest {
     @DisplayName("유효한 토큰이면 이메일을 반환하고 인증 완료 상태를 저장한다")
     void verify_validToken_returnsEmail() {
         String token = "valid-token";
-        String email = "tester@test.com";
+        String email = " Tester@Test.COM ";
+        String normalizedEmail = "tester@test.com";
 
         given(redisTemplate.opsForValue()).willReturn(valueOperations);
         given(valueOperations.getAndDelete("email_verify_token:" + token)).willReturn(email);
 
         String result = emailVerificationService.verifyEmail(token);
 
-        assertThat(result).isEqualTo(email);
-        verify(valueOperations).set("email_verified:" + email, "true", 1L, java.util.concurrent.TimeUnit.HOURS);
+        assertThat(result).isEqualTo(normalizedEmail);
+        verify(valueOperations).set("email_verified:" + normalizedEmail, "true", 1L, TimeUnit.HOURS);
     }
 }

@@ -4,6 +4,7 @@ import dev.iamrat.core.global.error.CommonErrorCode;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.auth.account.entity.Account;
 import dev.iamrat.auth.account.service.AccountService;
+import dev.iamrat.auth.support.error.AuthErrorCode;
 import dev.iamrat.auth.token.dto.JwtResponse;
 import dev.iamrat.auth.token.provider.JwtProvider;
 import lombok.RequiredArgsConstructor;
@@ -23,14 +24,16 @@ public class OAuth2LoginService {
             throw new CustomException(CommonErrorCode.INVALID_INPUT);
         }
 
-        String userId = oAuth2CodeService.exchangeCode(code.trim());
-        Account account = accountService.findByUserId(userId);
+        Long accountId = oAuth2CodeService.exchangeCode(code.trim());
+        Account account = accountService.findWithRolesById(accountId);
+        if (!account.isActive()) {
+            throw new CustomException(AuthErrorCode.ACCOUNT_NOT_ACTIVE);
+        }
 
-        log.info("OAuth2 code 교환 성공: userId={}", userId);
+        log.info("OAuth2 code 교환 성공: accountId={}", accountId);
 
         return jwtProvider.createToken(
-            account.getUserId(),
-            account.getNickname(),
+            account.getId(),
             account.getAuthorities()
         );
     }

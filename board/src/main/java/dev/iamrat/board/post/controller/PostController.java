@@ -36,8 +36,7 @@ public class PostController {
         PostSummaryResponse savedPost = postService.savePost(
             postRequest.title(),
             postRequest.content(),
-            user.getUserId(),
-            user.getNickname(),
+            accountId(user),
             postRequest.fileIds()
         );
 
@@ -52,13 +51,11 @@ public class PostController {
         @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @AuthenticationPrincipal UserPrincipal user
     ) {
-        String userId = user != null
-            ? user.getUserId()
-            : null;
+        Long accountId = optionalAccountId(user);
 
         Page<PostDetailResponse> posts = keyword != null
-            ? postService.searchPosts(keyword, pageable, userId)
-            : postService.getPosts(pageable, userId);
+            ? postService.searchPosts(keyword, pageable, accountId)
+            : postService.getPosts(pageable, accountId);
 
         return ResponseEntity.ok(PageResponse.from(posts));
     }
@@ -68,14 +65,14 @@ public class PostController {
         @PathVariable("postId") Long postId,
         @AuthenticationPrincipal UserPrincipal user
     ) {
-        String userId = user != null ? user.getUserId() : null;
-        PostDetailResponse post = postService.readPost(postId, userId);
+        Long accountId = optionalAccountId(user);
+        PostDetailResponse post = postService.readPost(postId, accountId);
 
         return ResponseEntity.ok(post);
     }
 
     @PutMapping("/{postId:\\d+}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('USER') and @postService.isOwner(#postId, authentication.name)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER') and @postService.isOwner(#postId, principal.accountId)")
     public ResponseEntity<PostSummaryResponse> updatePost(
         @PathVariable("postId") Long postId,
         @RequestBody @Valid PostRequest postRequest
@@ -91,7 +88,7 @@ public class PostController {
     }
 
     @DeleteMapping("/{postId:\\d+}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('USER') and @postService.isOwner(#postId, authentication.name)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER') and @postService.isOwner(#postId, principal.accountId)")
     public ResponseEntity<MessageResponse> deletePost(
         @PathVariable("postId") Long postId
     ) {
@@ -106,7 +103,7 @@ public class PostController {
         @PathVariable("postId") Long postId,
         @AuthenticationPrincipal UserPrincipal user
     ) {
-        LikeResponse likeStatus = postService.likePost(postId, user.getUserId());
+        LikeResponse likeStatus = postService.likePost(postId, accountId(user));
 
         return ResponseEntity.ok(likeStatus);
     }
@@ -117,8 +114,16 @@ public class PostController {
         @PathVariable("postId") Long postId,
         @AuthenticationPrincipal UserPrincipal user
     ) {
-        LikeResponse likeStatus = postService.unlikePost(postId, user.getUserId());
+        LikeResponse likeStatus = postService.unlikePost(postId, accountId(user));
 
         return ResponseEntity.ok(likeStatus);
+    }
+
+    private static Long optionalAccountId(UserPrincipal user) {
+        return user != null ? accountId(user) : null;
+    }
+
+    private static Long accountId(UserPrincipal user) {
+        return user.getAccountId();
     }
 }

@@ -42,10 +42,10 @@ class CommentLikeServiceTest {
     void like_whenAlreadyLiked_returnsCurrentState() {
         Long commentId = 1L;
 
-        given(commentLikeRepository.existsByComment_IdAndUserId(commentId, "user1")).willReturn(true);
+        given(commentLikeRepository.existsByComment_IdAndAccountId(commentId, 1L)).willReturn(true);
         given(commentLikeRepository.countByComment_Id(commentId)).willReturn(2L);
 
-        LikeResponse response = commentLikeService.like(commentId, "user1");
+        LikeResponse response = commentLikeService.like(commentId, 1L);
 
         assertThat(response.isLiked()).isTrue();
         assertThat(response.likeCount()).isEqualTo(2L);
@@ -59,16 +59,16 @@ class CommentLikeServiceTest {
         Long commentId = 2L;
         Comment commentRef = Comment.builder()
                 .id(commentId)
-                .post(Post.builder().id(1L).title("title").content("content").userId("author").build())
+                .post(Post.builder().id(1L).title("title").content("content").accountId(9L).build())
                 .content("comment")
-                .userId("writer")
+                .accountId(2L)
                 .build();
 
-        given(commentLikeRepository.existsByComment_IdAndUserId(commentId, "user2")).willReturn(false);
+        given(commentLikeRepository.existsByComment_IdAndAccountId(commentId, 2L)).willReturn(false);
         given(commentRepository.getReferenceById(commentId)).willReturn(commentRef);
         given(commentLikeRepository.countByComment_Id(commentId)).willReturn(3L);
 
-        LikeResponse response = commentLikeService.like(commentId, "user2");
+        LikeResponse response = commentLikeService.like(commentId, 2L);
 
         assertThat(response.isLiked()).isTrue();
         assertThat(response.likeCount()).isEqualTo(3L);
@@ -76,7 +76,7 @@ class CommentLikeServiceTest {
         ArgumentCaptor<CommentLike> likeCaptor = ArgumentCaptor.forClass(CommentLike.class);
         verify(commentLikeRepository).save(likeCaptor.capture());
         assertThat(likeCaptor.getValue().getComment()).isEqualTo(commentRef);
-        assertThat(likeCaptor.getValue().getUserId()).isEqualTo("user2");
+        assertThat(likeCaptor.getValue().getAccountId()).isEqualTo(2L);
         verify(commentRepository).updateLikeCount(commentId, 3L);
     }
 
@@ -85,10 +85,10 @@ class CommentLikeServiceTest {
     void unlike_removesLike() {
         Long commentId = 4L;
 
-        given(commentLikeRepository.deleteByComment_IdAndUserId(commentId, "user4")).willReturn(1L);
+        given(commentLikeRepository.deleteByComment_IdAndAccountId(commentId, 4L)).willReturn(1L);
         given(commentLikeRepository.countByComment_Id(commentId)).willReturn(1L);
 
-        LikeResponse response = commentLikeService.unlike(commentId, "user4");
+        LikeResponse response = commentLikeService.unlike(commentId, 4L);
 
         assertThat(response.isLiked()).isFalse();
         assertThat(response.likeCount()).isEqualTo(1L);
@@ -114,10 +114,10 @@ class CommentLikeServiceTest {
     void getLikedCommentIds_returnsLikedIds() {
         List<Long> commentIds = List.of(7L, 8L);
 
-        given(commentLikeRepository.findLikedCommentIdsByUserIdAndCommentIds("user1", commentIds))
+        given(commentLikeRepository.findLikedCommentIdsByAccountIdAndCommentIds(1L, commentIds))
                 .willReturn(Set.of(8L));
 
-        Set<Long> result = commentLikeService.getLikedCommentIds(commentIds, "user1");
+        Set<Long> result = commentLikeService.getLikedCommentIds(commentIds, 1L);
 
         assertThat(result).containsExactly(8L);
     }

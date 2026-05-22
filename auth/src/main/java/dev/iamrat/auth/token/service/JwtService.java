@@ -34,24 +34,22 @@ public class JwtService {
         secretKey = Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8));
     }
     
-    public String generateAccessToken(String userId, String nickname, Collection<? extends GrantedAuthority> authorities) {
+    public String generateAccessToken(Long accountId, Collection<? extends GrantedAuthority> authorities) {
         Map<String, Object> claims = new HashMap<>();
         
         claims.put("roles", authorities.stream()
             .map(GrantedAuthority::getAuthority)
             .collect(Collectors.toList()));
         
-        claims.put("nickname", nickname);
-        
-        return generateToken(userId, claims, Duration.ofMinutes(jwtProperties.getAccessTokenValidity()));
+        return generateToken(accountIdSubject(accountId), claims, Duration.ofMinutes(jwtProperties.getAccessTokenValidity()));
     }
     
-    public String generateRefreshToken(String userId) {
-        return generateToken(userId, Collections.emptyMap(), Duration.ofDays(jwtProperties.getRefreshTokenValidity()));
+    public String generateRefreshToken(Long accountId) {
+        return generateToken(accountIdSubject(accountId), Collections.emptyMap(), Duration.ofDays(jwtProperties.getRefreshTokenValidity()));
     }
     
-    public void validateRefreshToken(String userId, String requestToken) {
-        String storedToken = redisTemplate.opsForValue().get(REFRESH_TOKEN_PREFIX + userId);
+    public void validateRefreshToken(Long accountId, String requestToken) {
+        String storedToken = redisTemplate.opsForValue().get(REFRESH_TOKEN_PREFIX + accountIdSubject(accountId));
         if (storedToken == null) {
             throw new CustomException(AuthErrorCode.INVALID_TOKEN);
         }
@@ -62,17 +60,17 @@ public class JwtService {
         }
     }
 
-    public void saveRefreshToken(String userId, String refreshToken) {
+    public void saveRefreshToken(Long accountId, String refreshToken) {
         redisTemplate.opsForValue().set(
-                REFRESH_TOKEN_PREFIX + userId,
+                REFRESH_TOKEN_PREFIX + accountIdSubject(accountId),
                 refreshToken,
                 jwtProperties.getRefreshTokenValidity(),
                 TimeUnit.DAYS
         );
     }
 
-    public void deleteRefreshToken(String userId) {
-        redisTemplate.delete(REFRESH_TOKEN_PREFIX + userId);
+    public void deleteRefreshToken(Long accountId) {
+        redisTemplate.delete(REFRESH_TOKEN_PREFIX + accountIdSubject(accountId));
     }
     
     public Claims parseClaims(String token) {
@@ -111,5 +109,12 @@ public class JwtService {
             .expiration(Date.from(expiry))
             .signWith(secretKey)
             .compact();
+    }
+
+    private String accountIdSubject(Long accountId) {
+        if (accountId == null) {
+            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
+        }
+        return String.valueOf(accountId);
     }
 }

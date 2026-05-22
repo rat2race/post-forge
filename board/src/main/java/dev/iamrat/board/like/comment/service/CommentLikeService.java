@@ -19,31 +19,31 @@ public class CommentLikeService extends AbstractLikeService {
     private final CommentRepository commentRepository;
 
     @Transactional
-    public LikeResponse like(Long commentId, String userId) {
-        return likeTarget(commentId, userId);
+    public LikeResponse like(Long commentId, Long accountId) {
+        return likeTarget(commentId, accountId);
     }
 
     @Transactional
-    public LikeResponse unlike(Long commentId, String userId) {
-        return unlikeTarget(commentId, userId);
+    public LikeResponse unlike(Long commentId, Long accountId) {
+        return unlikeTarget(commentId, accountId);
     }
 
     public Map<Long, Long> getLikeCounts(List<Long> commentIds) {
         return getLikeCountMap(commentIds);
     }
 
-    public Set<Long> getLikedCommentIds(List<Long> commentIds, String userId) {
-        return getLikedTargetIds(commentIds, userId);
+    public Set<Long> getLikedCommentIds(List<Long> commentIds, Long accountId) {
+        return getLikedTargetIds(commentIds, accountId);
     }
 
     @Override
-    protected boolean existsByTargetIdAndUserId(Long targetId, String userId) {
-        return commentLikeRepository.existsByComment_IdAndUserId(targetId, userId);
+    protected boolean existsByTargetIdAndAccountId(Long targetId, Long accountId) {
+        return commentLikeRepository.existsByComment_IdAndAccountId(targetId, accountId);
     }
 
     @Override
-    protected void saveLike(Long targetId, String userId) {
-        commentLikeRepository.save(CommentLike.of(commentRepository.getReferenceById(targetId), userId));
+    protected void saveLike(Long targetId, Long accountId) {
+        commentLikeRepository.save(CommentLike.of(commentRepository.getReferenceById(targetId), accountId));
     }
 
     @Override
@@ -57,8 +57,8 @@ public class CommentLikeService extends AbstractLikeService {
     }
 
     @Override
-    protected void deleteByTargetIdAndUserId(Long targetId, String userId) {
-        commentLikeRepository.deleteByComment_IdAndUserId(targetId, userId);
+    protected void deleteByTargetIdAndAccountId(Long targetId, Long accountId) {
+        commentLikeRepository.deleteByComment_IdAndAccountId(targetId, accountId);
     }
 
     @Override
@@ -67,7 +67,7 @@ public class CommentLikeService extends AbstractLikeService {
     }
 
     @Override
-    protected Set<Long> findLikedTargetIds(String userId, List<Long> targetIds) {
-        return commentLikeRepository.findLikedCommentIdsByUserIdAndCommentIds(userId, targetIds);
+    protected Set<Long> findLikedTargetIds(Long accountId, List<Long> targetIds) {
+        return commentLikeRepository.findLikedCommentIdsByAccountIdAndCommentIds(accountId, targetIds);
     }
 }

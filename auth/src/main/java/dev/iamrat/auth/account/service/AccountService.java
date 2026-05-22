@@ -4,6 +4,7 @@ import dev.iamrat.auth.account.entity.Account;
 import dev.iamrat.auth.account.entity.AccountStatus;
 import dev.iamrat.auth.account.entity.Role;
 import dev.iamrat.auth.account.repository.AccountRepository;
+import dev.iamrat.auth.support.normalizer.EmailNormalizer;
 import dev.iamrat.auth.support.error.AuthErrorCode;
 import dev.iamrat.core.global.exception.CustomException;
 import java.util.Locale;
@@ -20,13 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountService {
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
-    
+
     @Transactional
     public Account createGeneralAccount(String username, String rawPassword, String email, String nickname) {
         Account account = Account.builder()
             .username(username)
             .password(passwordEncoder.encode(rawPassword))
-            .email(email)
+            .email(EmailNormalizer.normalize(email))
             .nickname(nickname)
             .provider("LOCAL")
             .providerId(null)
@@ -34,7 +35,7 @@ public class AccountService {
 
         account.addRole(Role.USER);
 
-        return accountRepository.save(account);
+        return accountRepository.saveAndFlush(account);
     }
 
     @Transactional
@@ -42,7 +43,7 @@ public class AccountService {
         Account account = Account.builder()
             .username(provider.toLowerCase(Locale.ROOT) + "_" + providerId)
             .password(null)
-            .email(email)
+            .email(EmailNormalizer.normalize(email))
             .nickname(nickname)
             .provider(provider)
             .providerId(providerId)
@@ -50,16 +51,20 @@ public class AccountService {
 
         account.addRole(Role.USER);
 
-        return accountRepository.save(account);
+        return accountRepository.saveAndFlush(account);
     }
 
     public Account findWithRolesById(Long accountId) {
         return accountRepository.findWithRolesById(accountId)
             .orElseThrow(() -> new CustomException(AuthErrorCode.USER_NOT_FOUND));
     }
-    
+
     public boolean existsByUsername(String username) {
         return accountRepository.existsByUsername(username);
+    }
+
+    public boolean existsByNickname(String nickname) {
+        return accountRepository.existsByNickname(nickname);
     }
 
     @Transactional
@@ -72,6 +77,7 @@ public class AccountService {
         }
 
         account.updateNickname(nickname);
+        accountRepository.flush();
     }
 
     @Transactional

@@ -55,9 +55,9 @@ class PostLikeControllerTest {
     @Test
     @DisplayName("POST /posts/{id}/like 는 좋아요 응답을 반환한다")
     void likePost_returnsLikeResponse() throws Exception {
-        given(postService.likePost(1L, "user1")).willReturn(new LikeResponse(true, 3L));
+        given(postService.likePost(1L, 1L)).willReturn(new LikeResponse(true, 3L));
 
-        mockMvc.perform(post("/posts/1/like").with(user("user1")))
+        mockMvc.perform(post("/posts/1/like").with(user(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isLiked").value(true))
                 .andExpect(jsonPath("$.likeCount").value(3L));
@@ -66,16 +66,16 @@ class PostLikeControllerTest {
     @Test
     @DisplayName("좋아요 요청이 rate limit 에 걸리면 429를 반환한다")
     void likePost_whenTooManyRequests_returns429() throws Exception {
-        given(postService.likePost(1L, "user1")).willThrow(new CustomException(CommonErrorCode.TOO_MANY_REQUESTS));
+        given(postService.likePost(1L, 1L)).willThrow(new CustomException(CommonErrorCode.TOO_MANY_REQUESTS));
 
-        mockMvc.perform(post("/posts/1/like").with(user("user1")))
+        mockMvc.perform(post("/posts/1/like").with(user(1L)))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error").value("TOO_MANY_REQUESTS"));
     }
 
-    private RequestPostProcessor user(String userId) {
+    private RequestPostProcessor user(Long accountId) {
         return request -> {
-            SecurityContext context = new SecurityContextImpl(authentication(userId));
+            SecurityContext context = new SecurityContextImpl(authentication(accountId));
             MockHttpSession session = new MockHttpSession();
             session.setAttribute("SPRING_SECURITY_CONTEXT", context);
             request.setSession(session);
@@ -83,24 +83,19 @@ class PostLikeControllerTest {
         };
     }
 
-    private UsernamePasswordAuthenticationToken authentication(String userId) {
+    private UsernamePasswordAuthenticationToken authentication(Long accountId) {
         return UsernamePasswordAuthenticationToken.authenticated(
-                principal(userId),
+                principal(accountId),
                 null,
                 List.of(new SimpleGrantedAuthority("ROLE_USER"))
         );
     }
 
-    private UserPrincipal principal(String userId) {
+    private UserPrincipal principal(Long accountId) {
         return new UserPrincipal() {
             @Override
-            public String getUserId() {
-                return userId;
-            }
-
-            @Override
-            public String getNickname() {
-                return "tester";
+            public Long getAccountId() {
+                return accountId;
             }
         };
     }

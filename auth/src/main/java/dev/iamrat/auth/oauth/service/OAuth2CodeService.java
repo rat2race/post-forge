@@ -17,23 +17,30 @@ public class OAuth2CodeService {
 
     private final RedisTemplate<String, String> redisTemplate;
 
-    public String createCode(String userId) {
+    public String createCode(Long accountId) {
+        if (accountId == null) {
+            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
+        }
         String code = UUID.randomUUID().toString();
         redisTemplate.opsForValue().set(
                 CODE_PREFIX + code,
-                userId,
+                String.valueOf(accountId),
                 CODE_TTL_SECONDS,
                 TimeUnit.SECONDS
         );
         return code;
     }
 
-    public String exchangeCode(String code) {
+    public Long exchangeCode(String code) {
         String key = CODE_PREFIX + code;
-        String userId = redisTemplate.opsForValue().getAndDelete(key);
-        if (userId == null) {
+        String accountId = redisTemplate.opsForValue().getAndDelete(key);
+        if (accountId == null) {
             throw new CustomException(AuthErrorCode.INVALID_TOKEN);
         }
-        return userId;
+        try {
+            return Long.valueOf(accountId);
+        } catch (NumberFormatException e) {
+            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
+        }
     }
 }

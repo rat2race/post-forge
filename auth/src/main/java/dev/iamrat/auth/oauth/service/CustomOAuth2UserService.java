@@ -2,11 +2,13 @@ package dev.iamrat.auth.oauth.service;
 
 import dev.iamrat.auth.account.entity.Account;
 import dev.iamrat.auth.oauth.dto.*;
+import dev.iamrat.auth.support.error.AuthErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,13 +30,15 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         
         String provider = registrationId.toUpperCase();
         Account account = oAuth2AccountService.getOrCreateAccount(provider, userInfo);
+        if (!account.isActive()) {
+            throw oauth2AuthenticationException(AuthErrorCode.ACCOUNT_NOT_ACTIVE);
+        }
         
         log.info("OAuth2 로그인: provider={}, providerId={}, email={}, nickname={}",
             account.getProvider(), account.getId(), account.getEmail(), account.getNickname());
         
         return new CustomOAuth2User(
-            account.getUserId(),
-            account.getNickname(),
+            account.getId(),
             oAuth2User.getAttributes(),
             account.getAuthorities()
         );
@@ -47,9 +51,14 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     private OAuth2UserInfo getUserInfo(String registrationId, OAuth2User oAuth2User) {
         return switch (registrationId) {
             case "google" -> new GoogleUserInfo(oAuth2User.getAttributes());
-            case "naver" -> NaverUserInfo.fromOAuth2Attributes(oAuth2User.getAttributes());
+            case "naver" -> new NaverUserInfo(oAuth2User.getAttributes());
             case "kakao" -> new KakaoUserInfo(oAuth2User.getAttributes());
-            default -> throw new OAuth2AuthenticationException("지원하지 않는 소셜 로그인: " + registrationId);
+            default -> throw oauth2AuthenticationException(AuthErrorCode.OAUTH_PROVIDER_NOT_SUPPORTED);
         };
+    }
+
+    private OAuth2AuthenticationException oauth2AuthenticationException(AuthErrorCode errorCode) {
+        OAuth2Error oAuth2Error = new OAuth2Error(errorCode.name(), errorCode.getMessage(), null);
+        return new OAuth2AuthenticationException(oAuth2Error, errorCode.getMessage());
     }
 }

@@ -12,7 +12,6 @@ import org.springframework.context.annotation.Bean;
 public class OpenApiConfig {
 
     public static final String JWT_SECURITY_SCHEME = "bearerAuth";
-    public static final String INTERNAL_API_KEY_SECURITY_SCHEME = "internalApiKey";
 
     @Bean
     public OpenAPI postForgeOpenApi() {
@@ -24,7 +23,6 @@ public class OpenApiConfig {
                     PostForge REST API documentation.
 
                     Public endpoints can be called without authorization. Protected endpoints use a JWT bearer token.
-                    Internal collector endpoints can also be authorized with the X-Internal-Api-Key header.
                     """)
                 .license(new License().name("Proprietary")))
             .components(new Components()
@@ -32,12 +30,7 @@ public class OpenApiConfig {
                     .type(SecurityScheme.Type.HTTP)
                     .scheme("bearer")
                     .bearerFormat("JWT")
-                    .description("JWT access token returned from POST /auth/login. Use: Bearer {accessToken}."))
-                .addSecuritySchemes(INTERNAL_API_KEY_SECURITY_SCHEME, new SecurityScheme()
-                    .type(SecurityScheme.Type.APIKEY)
-                    .in(SecurityScheme.In.HEADER)
-                    .name("X-Internal-Api-Key")
-                    .description("Internal service API key for collector/automation endpoints.")));
+                    .description("JWT access token returned from POST /auth/login. Use: Bearer {accessToken}.")));
     }
 
 }

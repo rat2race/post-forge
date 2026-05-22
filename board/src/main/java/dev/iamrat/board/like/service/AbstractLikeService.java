@@ -13,12 +13,12 @@ import java.util.Set;
 
 public abstract class AbstractLikeService {
 
-    protected LikeResponse likeTarget(Long targetId, String userId) {
-        validateTargetAndUser(targetId, userId);
+    protected LikeResponse likeTarget(Long targetId, Long accountId) {
+        validateTargetAndAccount(targetId, accountId);
 
-        if (!existsByTargetIdAndUserId(targetId, userId)) {
+        if (!existsByTargetIdAndAccountId(targetId, accountId)) {
             try {
-                saveLike(targetId, userId);
+                saveLike(targetId, accountId);
             } catch (DataIntegrityViolationException ignored) {
                 // Another concurrent request inserted the row first.
             }
@@ -30,10 +30,10 @@ public abstract class AbstractLikeService {
         return new LikeResponse(true, likeCount);
     }
 
-    protected LikeResponse unlikeTarget(Long targetId, String userId) {
-        validateTargetAndUser(targetId, userId);
+    protected LikeResponse unlikeTarget(Long targetId, Long accountId) {
+        validateTargetAndAccount(targetId, accountId);
 
-        deleteByTargetIdAndUserId(targetId, userId);
+        deleteByTargetIdAndAccountId(targetId, accountId);
 
         long likeCount = countByTargetId(targetId);
         updateLikeCount(targetId, likeCount);
@@ -62,35 +62,35 @@ public abstract class AbstractLikeService {
         return result;
     }
 
-    protected Set<Long> getLikedTargetIds(List<Long> targetIds, String userId) {
+    protected Set<Long> getLikedTargetIds(List<Long> targetIds, Long accountId) {
         if (targetIds == null) {
             throw new CustomException(CommonErrorCode.INVALID_INPUT);
         }
 
-        if (userId == null || userId.isBlank() || targetIds.isEmpty()) {
+        if (accountId == null || targetIds.isEmpty()) {
             return Collections.emptySet();
         }
 
-        return findLikedTargetIds(userId, targetIds);
+        return findLikedTargetIds(accountId, targetIds);
     }
 
-    private void validateTargetAndUser(Long targetId, String userId) {
-        if (targetId == null || userId == null || userId.isBlank()) {
+    private void validateTargetAndAccount(Long targetId, Long accountId) {
+        if (targetId == null || accountId == null) {
             throw new CustomException(CommonErrorCode.INVALID_INPUT);
         }
     }
 
-    protected abstract boolean existsByTargetIdAndUserId(Long targetId, String userId);
+    protected abstract boolean existsByTargetIdAndAccountId(Long targetId, Long accountId);
 
-    protected abstract void saveLike(Long targetId, String userId);
+    protected abstract void saveLike(Long targetId, Long accountId);
 
     protected abstract long countByTargetId(Long targetId);
 
     protected abstract void updateLikeCount(Long targetId, long likeCount);
 
-    protected abstract void deleteByTargetIdAndUserId(Long targetId, String userId);
+    protected abstract void deleteByTargetIdAndAccountId(Long targetId, Long accountId);
 
     protected abstract List<Object[]> countByTargetIds(List<Long> targetIds);
 
-    protected abstract Set<Long> findLikedTargetIds(String userId, List<Long> targetIds);
+    protected abstract Set<Long> findLikedTargetIds(Long accountId, List<Long> targetIds);
 }

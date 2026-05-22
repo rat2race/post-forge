@@ -23,7 +23,7 @@ public class BoardPostWriter implements PostWriter {
                 .summary(command.summary())
                 .tags(command.tags())
                 .category(command.category())
-                .userId(command.userId())
+                .accountId(command.accountId())
                 .nickname(command.nickname())
                 .build();
         return postRepository.save(post).getId();

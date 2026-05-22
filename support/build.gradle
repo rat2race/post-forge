@@ -14,6 +14,6 @@ dependencies {
     compileOnly 'jakarta.servlet:jakarta.servlet-api'
 
     testImplementation "org.springframework.boot:spring-boot-starter-test"
-    testRuntimeOnly 'jakarta.servlet:jakarta.servlet-api'
+    testImplementation 'jakarta.servlet:jakarta.servlet-api'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

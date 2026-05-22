@@ -11,6 +11,8 @@ import dev.iamrat.board.like.comment.service.CommentLikeService;
 import dev.iamrat.board.like.dto.LikeResponse;
 import dev.iamrat.board.like.support.LikeRequestGuard;
 import dev.iamrat.board.post.repository.PostRepository;
+import dev.iamrat.core.account.AccountProfileReader;
+import dev.iamrat.core.global.error.CommonErrorCode;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,10 +33,16 @@ public class CommentService {
     private final CommentRepository commentRepository;
     private final CommentLikeService commentLikeService;
     private final LikeRequestGuard likeRequestGuard;
+    private final AccountProfileReader accountProfileReader;
 
     @Transactional
     public CommentSummaryResponse saveComment(Long postId, Long parentId, String content,
-        String userId, String nickname) {
+        Long accountId) {
+        if (accountId == null) {
+            throw new CustomException(CommonErrorCode.INVALID_INPUT);
+        }
+        String nickname = accountProfileReader.getProfile(accountId).nickname();
+
         Post post = postRepository.findById(postId)
             .orElseThrow(() -> new CustomException(BoardErrorCode.POST_NOT_FOUND));
 
@@ -55,7 +63,7 @@ public class CommentService {
         Comment newComment = Comment.builder()
             .post(post)
             .content(content)
-            .userId(userId)
+            .accountId(accountId)
             .nickname(nickname)
             .parent(parent)
             .build();
@@ -72,13 +80,13 @@ public class CommentService {
     }
 
     public Page<CommentDetailResponse> getCommentsByPost(Long postId, Pageable pageable,
-        String userId) {
+        Long accountId) {
         Page<Comment> comments = commentRepository.findByPostId(postId, pageable);
         List<Comment> commentList = comments.getContent();
         List<Long> commentIds = commentList.stream().map(Comment::getId).toList();
 
         Map<Long, Long> likeCounts = commentLikeService.getLikeCounts(commentIds);
-        Set<Long> likedIds = commentLikeService.getLikedCommentIds(commentIds, userId);
+        Set<Long> likedIds = commentLikeService.getLikedCommentIds(commentIds, accountId);
 
         return new PageImpl<>(
             commentList.stream()
@@ -112,21 +120,21 @@ public class CommentService {
     }
 
     @Transactional
-    public LikeResponse likeComment(Long commentId, String userId) {
+    public LikeResponse likeComment(Long commentId, Long accountId) {
         commentRepository.findById(commentId)
             .orElseThrow(() -> new CustomException(BoardErrorCode.COMMENT_NOT_FOUND));
 
-        likeRequestGuard.guardCommentLike(commentId, userId);
-        return commentLikeService.like(commentId, userId);
+        likeRequestGuard.guardCommentLike(commentId, accountId);
+        return commentLikeService.like(commentId, accountId);
     }
 
     @Transactional
-    public LikeResponse unlikeComment(Long commentId, String userId) {
+    public LikeResponse unlikeComment(Long commentId, Long accountId) {
         commentRepository.findById(commentId)
             .orElseThrow(() -> new CustomException(BoardErrorCode.COMMENT_NOT_FOUND));
 
-        likeRequestGuard.guardCommentUnlike(commentId, userId);
-        return commentLikeService.unlike(commentId, userId);
+        likeRequestGuard.guardCommentUnlike(commentId, accountId);
+        return commentLikeService.unlike(commentId, accountId);
     }
 
     public int getCommentCount(Long postId) {
@@ -141,11 +149,11 @@ public class CommentService {
             ));
     }
 
-    public boolean isCommentOwner(Long commentId, String userId) {
+    public boolean isCommentOwner(Long commentId, Long accountId) {
         Comment comment = commentRepository.findById(commentId)
             .orElseThrow(() -> new CustomException(BoardErrorCode.COMMENT_NOT_FOUND));
 
-        return comment.getUserId().equals(userId);
+        return accountId != null && accountId.equals(comment.getAccountId());
     }
 
 }

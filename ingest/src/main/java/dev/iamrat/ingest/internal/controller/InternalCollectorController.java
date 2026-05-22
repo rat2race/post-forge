@@ -16,10 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/internal/collector")
 @RequiredArgsConstructor
-@OpenApiSecurityPolicy({
-        OpenApiSecurityPolicy.Scheme.JWT,
-        OpenApiSecurityPolicy.Scheme.INTERNAL_API_KEY
-})
+@OpenApiSecurityPolicy(OpenApiSecurityPolicy.Scheme.JWT)
 public class InternalCollectorController {
 
     private final SourceDocumentIngestService sourceDocumentIngestService;

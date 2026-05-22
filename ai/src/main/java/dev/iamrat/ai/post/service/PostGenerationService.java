@@ -29,7 +29,6 @@ public class PostGenerationService implements NewsAnalysisPostPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(PostGenerationService.class);
 
-    private static final String AI_USER_ID = "ai-post-generator";
     private static final String AI_NICKNAME = "AI 분석가";
     private static final String SOURCE_NAVER_NEWS = "naver-news";
     private static final String NEWS_ANALYSIS_SYSTEM_PROMPT_PATH = "prompts/news-analysis-system.md";
@@ -82,7 +81,7 @@ public class PostGenerationService implements NewsAnalysisPostPublisher {
             post.content(),
             post.summary(),
             post.tags(),
-            AI_USER_ID,
+            null,
             AI_NICKNAME,
             PostCategory.AI_ANALYSIS
         ));

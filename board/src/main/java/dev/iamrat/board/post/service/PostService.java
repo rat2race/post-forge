@@ -11,6 +11,8 @@ import dev.iamrat.board.like.support.LikeRequestGuard;
 import dev.iamrat.board.post.dto.PostDetailResponse;
 import dev.iamrat.board.post.dto.PostSummaryResponse;
 import dev.iamrat.board.post.entity.Post;
+import dev.iamrat.core.account.AccountProfileReader;
+import dev.iamrat.core.global.error.CommonErrorCode;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.board.post.repository.PostRepository;
 import java.util.List;
@@ -35,14 +37,20 @@ public class PostService {
     private final CommentService commentService;
     private final FileRepository fileRepository;
     private final ViewCountService viewCountService;
+    private final AccountProfileReader accountProfileReader;
 
     @Transactional
-    public PostSummaryResponse savePost(String title, String content, String userId, String nickname, List<Long> fileIds) {
+    public PostSummaryResponse savePost(String title, String content, Long accountId, List<Long> fileIds) {
+        if (accountId == null) {
+            throw new CustomException(CommonErrorCode.INVALID_INPUT);
+        }
+        String nickname = accountProfileReader.getProfile(accountId).nickname();
+
         Post newPost = Post.builder()
             .title(title)
             .content(content)
             .category(PostCategory.GENERAL)
-            .userId(userId)
+            .accountId(accountId)
             .nickname(nickname)
             .build();
 
@@ -52,51 +60,51 @@ public class PostService {
         return PostSummaryResponse.from(newPost);
     }
 
-    public Page<PostDetailResponse> getPosts(Pageable pageable, String userId) {
+    public Page<PostDetailResponse> getPosts(Pageable pageable, Long accountId) {
         Page<Post> posts = postRepository.findAll(pageable);
-        return toDetailPage(posts, pageable, userId);
+        return toDetailPage(posts, pageable, accountId);
     }
 
-    public Page<PostDetailResponse> searchPosts(String keyword, Pageable pageable, String userId) {
+    public Page<PostDetailResponse> searchPosts(String keyword, Pageable pageable, Long accountId) {
         Page<Post> posts = postRepository.findByKeyword(keyword, pageable);
-        return toDetailPage(posts, pageable, userId);
+        return toDetailPage(posts, pageable, accountId);
     }
 
-    public PostDetailResponse getPost(Long postId, String userId) {
+    public PostDetailResponse getPost(Long postId, Long accountId) {
         Post post = postRepository.findById(postId)
             .orElseThrow(() -> new CustomException(BoardErrorCode.POST_NOT_FOUND));
 
         long views = viewCountService.getViewCount(postId);
-        LikeResponse likeInfo = postLikeService.getLikeInfo(postId, userId);
+        LikeResponse likeInfo = postLikeService.getLikeInfo(postId, accountId);
         int commentCount = commentService.getCommentCount(postId);
         return PostDetailResponse.from(post, likeInfo.isLiked(), likeInfo.likeCount(), commentCount, views);
     }
 
-    public PostDetailResponse readPost(Long postId, String userId) {
-        if (userId != null && !userId.isBlank()) {
-            viewCountService.incrementIfNew(postId, userId);
+    public PostDetailResponse readPost(Long postId, Long accountId) {
+        if (accountId != null) {
+            viewCountService.incrementIfNew(postId, accountId);
         }
-        return getPost(postId, userId);
+        return getPost(postId, accountId);
     }
 
     @Transactional
-    public LikeResponse likePost(Long postId, String userId) {
+    public LikeResponse likePost(Long postId, Long accountId) {
         if (!postRepository.existsById(postId)) {
             throw new CustomException(BoardErrorCode.POST_NOT_FOUND);
         }
 
-        likeRequestGuard.guardPostLike(postId, userId);
-        return postLikeService.like(postId, userId);
+        likeRequestGuard.guardPostLike(postId, accountId);
+        return postLikeService.like(postId, accountId);
     }
 
     @Transactional
-    public LikeResponse unlikePost(Long postId, String userId) {
+    public LikeResponse unlikePost(Long postId, Long accountId) {
         if (!postRepository.existsById(postId)) {
             throw new CustomException(BoardErrorCode.POST_NOT_FOUND);
         }
 
-        likeRequestGuard.guardPostUnlike(postId, userId);
-        return postLikeService.unlike(postId, userId);
+        likeRequestGuard.guardPostUnlike(postId, accountId);
+        return postLikeService.unlike(postId, accountId);
     }
 
     @Transactional
@@ -127,11 +135,11 @@ public class PostService {
         postRepository.delete(post);
     }
 
-    public boolean isOwner(Long postId, String userId) {
+    public boolean isOwner(Long postId, Long accountId) {
         Post post = postRepository.findById(postId)
             .orElseThrow(() -> new CustomException(BoardErrorCode.POST_NOT_FOUND));
 
-        return post.getUserId().equals(userId);
+        return accountId != null && accountId.equals(post.getAccountId());
     }
 
     private void linkFiles(Post post, List<Long> fileIds) {
@@ -142,7 +150,7 @@ public class PostService {
         files.forEach(file -> file.assignPost(post));
     }
 
-    private Page<PostDetailResponse> toDetailPage(Page<Post> posts, Pageable pageable, String userId) {
+    private Page<PostDetailResponse> toDetailPage(Page<Post> posts, Pageable pageable, Long accountId) {
         List<Post> content = posts.getContent();
         if (content.isEmpty()) {
             return new PageImpl<>(List.of(), pageable, posts.getTotalElements());
@@ -150,7 +158,7 @@ public class PostService {
 
         List<Long> postIds = content.stream().map(Post::getId).toList();
 
-        Set<Long> likedPostIds = postLikeService.getLikedPostIds(postIds, userId);
+        Set<Long> likedPostIds = postLikeService.getLikedPostIds(postIds, accountId);
         Map<Long, Long> viewCounts = viewCountService.getViewCounts(postIds);
         Map<Long, Long> likeCounts = postLikeService.getLikeCounts(postIds);
         Map<Long, Integer> commentCounts = commentService.getCommentCounts(postIds);

@@ -87,7 +87,7 @@ class RegisterControllerTest {
 
         static Stream<Arguments> invalidRegisterRequests() {
             return Stream.of(
-                Arguments.of("아이디가 4자 미만이면 400을 반환한다", "userId",
+                Arguments.of("username이 4자 미만이면 400을 반환한다", "username",
                     new RegisterRequest("abc", "Test1234!", "test@example.com", "길동이")),
                 Arguments.of("비밀번호에 대문자/특수문자가 없으면 400을 반환한다", "password",
                     new RegisterRequest("testuser1", "test1234", "test@example.com", "길동이")),
@@ -131,7 +131,7 @@ class RegisterControllerTest {
 
         static Stream<Arguments> registerBusinessExceptions() {
             return Stream.of(
-                Arguments.of("이미 존재하는 아이디면 409를 반환한다", AuthErrorCode.DUPLICATE_ID, 409),
+                Arguments.of("이미 존재하는 username이면 409를 반환한다", AuthErrorCode.DUPLICATE_USERNAME, 409),
                 Arguments.of("이메일 인증이 완료되지 않았으면 400을 반환한다", AuthErrorCode.EMAIL_NOT_VERIFIED, 400),
                 Arguments.of("이메일 인증 코드를 찾을 수 없으면 404를 반환한다", AuthErrorCode.EMAIL_CODE_NOT_FOUND, 404)
             );

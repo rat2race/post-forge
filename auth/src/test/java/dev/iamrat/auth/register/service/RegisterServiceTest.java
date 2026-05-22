@@ -48,23 +48,51 @@ class RegisterServiceTest {
             RegisterRequest request = createValidRequest();
 
             given(emailVerificationService.isEmailVerified("test@example.com")).willReturn(true);
-            given(accountService.existsByUserId("testuser1")).willReturn(false);
+            given(accountService.existsByUsername("testuser1")).willReturn(false);
+            given(accountService.existsByNickname("길동이")).willReturn(false);
 
             Account account = Account.builder()
-                .userId("testuser1")
+                .username("testuser1")
                 .email("test@example.com")
                 .nickname("길동이")
                 .build();
 
-            given(accountService.createAccount("testuser1", "Test1234!",
-                "test@example.com", "길동이", "LOCAL", null))
+            given(accountService.createGeneralAccount("testuser1", "Test1234!",
+                "test@example.com", "길동이"))
                 .willReturn(account);
 
             Long result = registerService.register(request);
 
             assertThat(result).isEqualTo(account.getId());
-            verify(accountService).createAccount("testuser1", "Test1234!",
-                "test@example.com", "길동이", "LOCAL", null);
+            verify(accountService).createGeneralAccount("testuser1", "Test1234!",
+                "test@example.com", "길동이");
+            verify(emailVerificationService).removeVerifiedEmail("test@example.com");
+        }
+
+        @Test
+        @DisplayName("회원가입 시 이메일을 정규화해서 인증 확인, 계정 생성, 인증 상태 제거에 사용한다")
+        void register_normalizesEmail() {
+            RegisterRequest request = new RegisterRequest("testuser1", "Test1234!", " Test@Example.COM ", "길동이");
+
+            given(emailVerificationService.isEmailVerified("test@example.com")).willReturn(true);
+            given(accountService.existsByUsername("testuser1")).willReturn(false);
+            given(accountService.existsByNickname("길동이")).willReturn(false);
+
+            Account account = Account.builder()
+                .username("testuser1")
+                .email("test@example.com")
+                .nickname("길동이")
+                .build();
+
+            given(accountService.createGeneralAccount("testuser1", "Test1234!",
+                "test@example.com", "길동이"))
+                .willReturn(account);
+
+            registerService.register(request);
+
+            verify(emailVerificationService).isEmailVerified("test@example.com");
+            verify(accountService).createGeneralAccount("testuser1", "Test1234!",
+                "test@example.com", "길동이");
             verify(emailVerificationService).removeVerifiedEmail("test@example.com");
         }
     }
@@ -86,24 +114,42 @@ class RegisterServiceTest {
                     assertThat(((CustomException) exception).getErrorCode())
                         .isEqualTo(AuthErrorCode.EMAIL_NOT_VERIFIED));
 
-            verify(accountService, never()).createAccount(any(), any(), any(), any(), any(), any());
+            verify(accountService, never()).createGeneralAccount(any(), any(), any(), any());
         }
 
         @Test
-        @DisplayName("이미 존재하는 아이디이면 DUPLICATE_ID 예외를 던진다")
-        void register_duplicateUserId_throwsDuplicateId() {
+        @DisplayName("이미 존재하는 username이면 DUPLICATE_USERNAME 예외를 던진다")
+        void register_duplicateUsername_throwsDuplicateUsername() {
             RegisterRequest request = createValidRequest();
 
             given(emailVerificationService.isEmailVerified("test@example.com")).willReturn(true);
-            given(accountService.existsByUserId("testuser1")).willReturn(true);
+            given(accountService.existsByUsername("testuser1")).willReturn(true);
 
             assertThatThrownBy(() -> registerService.register(request))
                 .isInstanceOf(CustomException.class)
                 .satisfies(exception ->
                     assertThat(((CustomException) exception).getErrorCode())
-                        .isEqualTo(AuthErrorCode.DUPLICATE_ID));
+                        .isEqualTo(AuthErrorCode.DUPLICATE_USERNAME));
 
-            verify(accountService, never()).createAccount(any(), any(), any(), any(), any(), any());
+            verify(accountService, never()).createGeneralAccount(any(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("이미 존재하는 닉네임이면 DUPLICATE_NICKNAME 예외를 던진다")
+        void register_duplicateNickname_throwsDuplicateNickname() {
+            RegisterRequest request = createValidRequest();
+
+            given(emailVerificationService.isEmailVerified("test@example.com")).willReturn(true);
+            given(accountService.existsByUsername("testuser1")).willReturn(false);
+            given(accountService.existsByNickname("길동이")).willReturn(true);
+
+            assertThatThrownBy(() -> registerService.register(request))
+                .isInstanceOf(CustomException.class)
+                .satisfies(exception ->
+                    assertThat(((CustomException) exception).getErrorCode())
+                        .isEqualTo(AuthErrorCode.DUPLICATE_NICKNAME));
+
+            verify(accountService, never()).createGeneralAccount(any(), any(), any(), any());
         }
     }
 }

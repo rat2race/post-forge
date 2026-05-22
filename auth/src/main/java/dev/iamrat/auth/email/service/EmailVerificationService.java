@@ -1,6 +1,7 @@
 package dev.iamrat.auth.email.service;
 
 import dev.iamrat.auth.support.error.AuthErrorCode;
+import dev.iamrat.auth.support.normalizer.EmailNormalizer;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.auth.account.repository.AccountRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,9 @@ public class EmailVerificationService {
     private final EmailService emailService;
 
     public void sendVerificationEmail(String email) {
-        if (accountRepository.existsByEmail(email)) {
+        String normalizedEmail = EmailNormalizer.normalize(email);
+
+        if (accountRepository.existsByEmail(normalizedEmail)) {
             throw new CustomException(AuthErrorCode.DUPLICATE_EMAIL);
         }
 
@@ -31,12 +34,12 @@ public class EmailVerificationService {
 
         redisTemplate.opsForValue().set(
                 TOKEN_TO_EMAIL_PREFIX + token,
-                email,
+                normalizedEmail,
                 TOKEN_TTL_MINUTES,
                 TimeUnit.MINUTES
         );
 
-        emailService.sendVerificationEmail(email, token);
+        emailService.sendVerificationEmail(normalizedEmail, token);
     }
 
     public String verifyEmail(String token) {
@@ -47,23 +50,27 @@ public class EmailVerificationService {
             throw new CustomException(AuthErrorCode.EMAIL_CODE_NOT_FOUND);
         }
 
+        String normalizedEmail = EmailNormalizer.normalize(email);
+
         redisTemplate.opsForValue().set(
-                EMAIL_VERIFIED_PREFIX + email,
+                EMAIL_VERIFIED_PREFIX + normalizedEmail,
                 "true",
                 VERIFIED_TTL_HOURS,
                 TimeUnit.HOURS
         );
 
-        return email;
+        return normalizedEmail;
     }
 
     public boolean isEmailVerified(String email) {
+        String normalizedEmail = EmailNormalizer.normalize(email);
+
         return Boolean.TRUE.toString().equals(
-                redisTemplate.opsForValue().get(EMAIL_VERIFIED_PREFIX + email)
+                redisTemplate.opsForValue().get(EMAIL_VERIFIED_PREFIX + normalizedEmail)
         );
     }
 
     public void removeVerifiedEmail(String email) {
-        redisTemplate.delete(EMAIL_VERIFIED_PREFIX + email);
+        redisTemplate.delete(EMAIL_VERIFIED_PREFIX + EmailNormalizer.normalize(email));
     }
 }

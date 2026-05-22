@@ -130,7 +130,7 @@ class PostGenerationServiceTest {
                     && command.content().contains("사실 관계와 맥락을 다시 확인하세요")
                     && command.summary().equals("핵심 흐름 요약")
                     && command.tags().equals(List.of("트렌드", "뉴스"))
-                    && command.userId().equals("ai-post-generator")
+                    && command.accountId() == null
                     && command.nickname().equals("AI 분석가")
                     && command.category() == PostCategory.AI_ANALYSIS
             ))).willReturn(42L);
@@ -152,7 +152,7 @@ class PostGenerationServiceTest {
                 "제목", "요약", "내용", List.of("태그"));
             PostWriteCommand command = new PostWriteCommand(
                 "제목", "내용", "요약", List.of("태그"),
-                "ai-post-generator", "AI 분석가", PostCategory.AI_ANALYSIS);
+                null, "AI 분석가", PostCategory.AI_ANALYSIS);
             given(postWriter.write(command)).willReturn(42L);
 
             Long postId = postGenerationService.publish(post);

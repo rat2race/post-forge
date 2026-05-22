@@ -5,6 +5,7 @@ import dev.iamrat.auth.account.repository.AccountRepository;
 import dev.iamrat.auth.account.service.AccountService;
 import dev.iamrat.auth.oauth.dto.OAuth2UserInfo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -20,16 +21,21 @@ public class OAuth2AccountService {
         String providerId = userInfo.getId();
 
         return accountRepository.findByProviderAndProviderId(provider, providerId)
-            .orElseGet(() ->
-                accountService.createAccount(
-                    provider.toLowerCase() + "_" + providerId,
-                    null,
-                    userInfo.getEmail(),
-                    generateUniqueNickname(),
-                    provider,
-                    providerId
-                )
+            .orElseGet(() -> createOrFindAfterConcurrentCreate(provider, providerId, userInfo));
+    }
+
+    private Account createOrFindAfterConcurrentCreate(String provider, String providerId, OAuth2UserInfo userInfo) {
+        try {
+            return accountService.createOAuthAccount(
+                provider,
+                providerId,
+                userInfo.getEmail(),
+                generateUniqueNickname()
             );
+        } catch (DataIntegrityViolationException exception) {
+            return accountRepository.findByProviderAndProviderId(provider, providerId)
+                .orElseThrow(() -> exception);
+        }
     }
 
     private String generateUniqueNickname() {

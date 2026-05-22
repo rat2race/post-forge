@@ -1,8 +1,12 @@
 package dev.iamrat.auth.oauth.service;
 
 import dev.iamrat.auth.account.entity.Account;
+import dev.iamrat.auth.account.entity.AccountStatus;
 import dev.iamrat.auth.account.entity.Role;
 import dev.iamrat.auth.oauth.dto.CustomOAuth2User;
+import dev.iamrat.auth.oauth.dto.NaverUserInfo;
+import dev.iamrat.auth.oauth.dto.OAuth2UserInfo;
+import dev.iamrat.auth.support.error.AuthErrorCode;
 import java.util.Collections;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -37,26 +42,11 @@ class CustomOAuth2UserServiceTest {
     
     private CustomOAuth2UserService customOAuth2UserService;
     private OAuth2UserRequest userRequest;
-    private OAuth2User oAuth2User;
     
     @BeforeEach
     void setUp() {
         customOAuth2UserService = spy(new CustomOAuth2UserService(oAuth2AccountService));
-        
         userRequest = mock(OAuth2UserRequest.class);
-        oAuth2User = new DefaultOAuth2User(
-            Collections.emptyList(),
-            Map.of(
-                "sub", "google-user-123",
-                "name", "홍길동",
-                "email", "test@gmail.com"
-            ),
-            "sub"
-        );
-        
-        willReturn(oAuth2User)
-            .given(customOAuth2UserService)
-            .loadOAuth2User(any(OAuth2UserRequest.class));
     }
 
     @Test
@@ -65,6 +55,14 @@ class CustomOAuth2UserServiceTest {
         ClientRegistration googleClient = mock(ClientRegistration.class);
         given(googleClient.getRegistrationId()).willReturn("google");
         given(userRequest.getClientRegistration()).willReturn(googleClient);
+        stubOAuth2User(
+            Map.of(
+                "sub", "google-user-123",
+                "name", "홍길동",
+                "email", "test@gmail.com"
+            ),
+            "sub"
+        );
         
         Account created = account("user-uuid-123", "tester");
         given(oAuth2AccountService.getOrCreateAccount(eq("GOOGLE"), any())).willReturn(created);
@@ -72,32 +70,133 @@ class CustomOAuth2UserServiceTest {
         OAuth2User result = customOAuth2UserService.loadUser(userRequest);
         
         assertThat(result).isInstanceOf(CustomOAuth2User.class);
-        assertThat(((CustomOAuth2User)result).userId()).isEqualTo("user-uuid-123");
-        assertThat(((CustomOAuth2User)result).nickname()).isEqualTo("tester");
+        assertThat(((CustomOAuth2User)result).getAccountId()).isEqualTo(1L);
+        assertThat(result.getName()).isEqualTo("1");
         
         verify(oAuth2AccountService).getOrCreateAccount(eq("GOOGLE"), any());
     }
+
+    @Test
+    @DisplayName("네이버 OAuth 응답은 response 객체를 사용자 정보로 변환해 회원 조회나 생성에 사용한다")
+    void oauth2Login_naverProvider_extractsNestedResponse() {
+        ClientRegistration naverClient = mock(ClientRegistration.class);
+        given(naverClient.getRegistrationId()).willReturn("naver");
+        given(userRequest.getClientRegistration()).willReturn(naverClient);
+        stubOAuth2User(
+            Map.of(
+                "resultcode", "00",
+                "message", "success",
+                "response", Map.of(
+                    "id", "naver-user-123",
+                    "name", "네이버유저",
+                    "email", "naver@example.com"
+                )
+            ),
+            "response"
+        );
+
+        Account created = account(
+            "naver-account-uuid",
+            "네이버유저",
+            "NAVER",
+            "naver-user-123"
+        );
+        given(oAuth2AccountService.getOrCreateAccount(eq("NAVER"), any())).willReturn(created);
+
+        OAuth2User result = customOAuth2UserService.loadUser(userRequest);
+
+        ArgumentCaptor<OAuth2UserInfo> userInfoCaptor = ArgumentCaptor.forClass(OAuth2UserInfo.class);
+        verify(oAuth2AccountService).getOrCreateAccount(eq("NAVER"), userInfoCaptor.capture());
+        OAuth2UserInfo userInfo = userInfoCaptor.getValue();
+
+        assertThat(result).isInstanceOf(CustomOAuth2User.class);
+        assertThat(userInfo).isInstanceOf(NaverUserInfo.class);
+        assertThat(userInfo.getId()).isEqualTo("naver-user-123");
+        assertThat(userInfo.getName()).isEqualTo("네이버유저");
+        assertThat(userInfo.getEmail()).isEqualTo("naver@example.com");
+    }
     
     @Test
-    @DisplayName("지원하지 않는 소셜 타입이면 OAuth2AuthenticationException을 던진다")
+    @DisplayName("지원하지 않는 소셜 타입이면 표준 오류 코드 기반 OAuth2 인증 예외를 던진다")
     void oauth2Login_unsupportedProvider_throwsOAuth2AuthenticationException() {
         ClientRegistration unsupportedClient = mock(ClientRegistration.class);
         given(unsupportedClient.getRegistrationId()).willReturn("지원안합니다");
         given(userRequest.getClientRegistration()).willReturn(unsupportedClient);
+        stubOAuth2User(Map.of("sub", "google-user-123"), "sub");
         
-        assertThrows(
+        OAuth2AuthenticationException exception = assertThrows(
             OAuth2AuthenticationException.class,
             () -> customOAuth2UserService.loadUser(userRequest)
         );
+        assertOAuth2ErrorCode(exception, AuthErrorCode.OAUTH_PROVIDER_NOT_SUPPORTED);
+    }
+
+    @Test
+    @DisplayName("비활성 OAuth 계정이면 표준 오류 코드 기반 OAuth2 인증 예외를 던진다")
+    void oauth2Login_inactiveAccount_throwsOAuth2AuthenticationException() {
+        ClientRegistration googleClient = mock(ClientRegistration.class);
+        given(googleClient.getRegistrationId()).willReturn("google");
+        given(userRequest.getClientRegistration()).willReturn(googleClient);
+        stubOAuth2User(
+            Map.of(
+                "sub", "google-user-123",
+                "name", "홍길동",
+                "email", "test@gmail.com"
+            ),
+            "sub"
+        );
+
+        Account inactiveAccount = account("user-uuid-123", "tester", AccountStatus.SUSPENDED);
+        given(oAuth2AccountService.getOrCreateAccount(eq("GOOGLE"), any())).willReturn(inactiveAccount);
+
+        OAuth2AuthenticationException exception = assertThrows(
+            OAuth2AuthenticationException.class,
+            () -> customOAuth2UserService.loadUser(userRequest)
+        );
+        assertOAuth2ErrorCode(exception, AuthErrorCode.ACCOUNT_NOT_ACTIVE);
+    }
+
+    private void stubOAuth2User(Map<String, Object> attributes, String nameAttributeKey) {
+        OAuth2User oAuth2User = new DefaultOAuth2User(
+            Collections.emptyList(),
+            attributes,
+            nameAttributeKey
+        );
+
+        willReturn(oAuth2User)
+            .given(customOAuth2UserService)
+            .loadOAuth2User(any(OAuth2UserRequest.class));
+    }
+
+    private void assertOAuth2ErrorCode(
+        OAuth2AuthenticationException exception,
+        AuthErrorCode expectedErrorCode
+    ) {
+        assertThat(exception.getError().getErrorCode()).isEqualTo(expectedErrorCode.name());
+        assertThat(exception.getMessage()).contains(expectedErrorCode.getMessage());
     }
     
-    private Account account(String userId, String nickname) {
+    private Account account(String username, String nickname) {
+        return account(username, nickname, AccountStatus.ACTIVE);
+    }
+
+    private Account account(String username, String nickname, AccountStatus status) {
+        return account(username, nickname, "GOOGLE", "google-user-123", status);
+    }
+
+    private Account account(String username, String nickname, String provider, String providerId) {
+        return account(username, nickname, provider, providerId, AccountStatus.ACTIVE);
+    }
+
+    private Account account(String username, String nickname, String provider, String providerId, AccountStatus status) {
         Account account = Account.builder()
-            .userId(userId)
+            .id(1L)
+            .username(username)
             .nickname(nickname)
-            .email(userId + "@test.com")
-            .provider("GOOGLE")
-            .providerId("google-user-123")
+            .email(username + "@test.com")
+            .provider(provider)
+            .providerId(providerId)
+            .status(status)
             .build();
         account.addRole(Role.USER);
         return account;

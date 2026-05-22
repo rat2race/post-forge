@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -97,6 +98,12 @@ public class GlobalExceptionHandler {
             log.warn("No resource found: {}", e.getResourcePath());
         }
         return buildErrorResponse(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolationException(DataIntegrityViolationException e) {
+        log.warn("DataIntegrityViolationException: {}", e.getMessage());
+        return buildErrorResponse(CommonErrorCode.DATA_INTEGRITY_VIOLATION);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)

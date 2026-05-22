@@ -4,7 +4,9 @@ import dev.iamrat.auth.account.entity.Account;
 import dev.iamrat.auth.account.repository.AccountRepository;
 
 import dev.iamrat.auth.login.dto.CustomUserDetails;
+import dev.iamrat.auth.support.error.AuthErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -20,13 +22,17 @@ public class CustomUserDetailsService implements UserDetailsService {
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        Account account = accountRepository.findByUserId(username)
-            .orElseThrow(() -> new UsernameNotFoundException("사용자 찾을 수 없음"));
+        Account account = accountRepository.findByUsername(username)
+            .orElseThrow(() -> new UsernameNotFoundException(AuthErrorCode.INVALID_CREDENTIALS.getMessage()));
+
+        if (!account.isActive()) {
+            throw new DisabledException(AuthErrorCode.ACCOUNT_NOT_ACTIVE.getMessage());
+        }
 
         return new CustomUserDetails(
-            account.getUserId(),
-            account.getUserPw(),
-            account.getNickname(),
+            account.getId(),
+            account.getUsername(),
+            account.getPassword(),
             account.getAuthorities()
         );
     }

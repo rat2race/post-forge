@@ -20,7 +20,6 @@ import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 import lombok.AccessLevel;
@@ -58,16 +57,16 @@ public class Account {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "username", nullable = false, unique = true, length = 100)
+    @Column(name = "username", nullable = false, length = 100)
     private String username;
 
     @Column(name = "password", length = 255)
     private String password;
 
-    @Column(name = "email", nullable = false, unique = true, length = 255)
+    @Column(name = "email", nullable = false, length = 255)
     private String email;
 
-    @Column(name = "nickname", nullable = false, unique = true, length = 50)
+    @Column(name = "nickname", nullable = false, length = 50)
     private String nickname;
 
     @Column(name = "provider", nullable = false, length = 30)
@@ -125,9 +124,6 @@ public class Account {
     }
 
     public void updateStatus(AccountStatus status) {
-        if(status == null) {
-            throw new IllegalArgumentException("상태값은 NULL 값이 들어가면 안됩니다");
-        }
         this.status = status;
     }
 

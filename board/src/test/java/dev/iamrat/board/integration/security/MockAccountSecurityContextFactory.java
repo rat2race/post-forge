@@ -15,12 +15,12 @@ public class MockAccountSecurityContextFactory implements WithSecurityContextFac
     public SecurityContext createSecurityContext(WithMockAccount annotation) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
 
-        String accountId = annotation.accountId();
+        Long accountId = Long.valueOf(annotation.accountId());
         String role = annotation.role();
 
         List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
 
-        UserPrincipal principal = new MockUserPrincipal(accountId, "테스트유저");
+        UserPrincipal principal = new MockUserPrincipal(accountId);
 
         UsernamePasswordAuthenticationToken authentication =
             UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);
@@ -29,10 +29,8 @@ public class MockAccountSecurityContextFactory implements WithSecurityContextFac
         return context;
     }
 
-    private record MockUserPrincipal(String userId, String nickname) implements UserPrincipal {
+    private record MockUserPrincipal(Long accountId) implements UserPrincipal {
         @Override
-        public String getUserId() { return userId; }
-        @Override
-        public String getNickname() { return nickname; }
+        public Long getAccountId() { return accountId; }
     }
 }

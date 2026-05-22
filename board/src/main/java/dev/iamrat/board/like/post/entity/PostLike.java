@@ -24,10 +24,10 @@ import org.hibernate.annotations.OnDeleteAction;
 @Table(
     name = "post_like",
     uniqueConstraints = @UniqueConstraint(
-        name = "uk_post_like_post_user",
-        columnNames = {"post_id", "user_id"}
+        name = "uk_post_like_post_account",
+        columnNames = {"post_id", "account_id"}
     ),
-    indexes = @Index(name = "idx_post_like_user_post", columnList = "user_id, post_id")
+    indexes = @Index(name = "idx_post_like_account_post", columnList = "account_id, post_id")
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -44,13 +44,13 @@ public class PostLike extends AuditingFields {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Post post;
 
-    @Column(name = "user_id", nullable = false, length = 100)
-    private String userId;
+    @Column(name = "account_id", nullable = false)
+    private Long accountId;
 
-    public static PostLike of(Post post, String userId) {
+    public static PostLike of(Post post, Long accountId) {
         return PostLike.builder()
             .post(post)
-            .userId(userId)
+            .accountId(accountId)
             .build();
     }
 

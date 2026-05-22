@@ -20,7 +20,7 @@ import lombok.ToString;
 	name = "posts",
 	indexes = {
 		@Index(name = "idx_posts_created_at", columnList = "created_at"),
-		@Index(name = "idx_posts_user_id", columnList = "user_id")
+		@Index(name = "idx_posts_account_id", columnList = "account_id")
 	}
 )
 @Getter
@@ -65,10 +65,10 @@ public class Post extends AuditingFields {
 	@Builder.Default
 	private Long likeCount = 0L;
 
-	@Column(name = "user_id", nullable = false, updatable = false, length = 100)
-	private String userId;
+	@Column(name = "account_id", nullable = false, updatable = false)
+	private Long accountId;
 
-	@Column(name = "nickname", length = 50)
+	@Column(name = "nickname", nullable = false, length = 50)
 	private String nickname;
 
 	@ToString.Exclude

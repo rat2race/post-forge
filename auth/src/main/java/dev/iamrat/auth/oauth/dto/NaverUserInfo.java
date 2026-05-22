@@ -8,13 +8,19 @@ public record NaverUserInfo(
     Map<String, Object> attributes
 ) implements OAuth2UserInfo {
 
+    public NaverUserInfo {
+        attributes = extractResponse(attributes);
+    }
+
     @SuppressWarnings("unchecked")
-    public static NaverUserInfo fromOAuth2Attributes(Map<String, Object> rawAttributes) {
-        Object response = rawAttributes.get("response");
-        if (response instanceof Map<?, ?>) {
-            return new NaverUserInfo((Map<String, Object>) response);
+    private static Map<String, Object> extractResponse(Map<String, Object> rawAttributes) {
+        if (rawAttributes == null) {
+            return Collections.emptyMap();
         }
-        return new NaverUserInfo(Collections.emptyMap());
+        Object response = rawAttributes.get("response");
+        return response instanceof Map<?, ?>
+            ? (Map<String, Object>) response
+            : Collections.emptyMap();
     }
 
     @Override

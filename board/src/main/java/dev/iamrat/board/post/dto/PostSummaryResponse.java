@@ -11,7 +11,7 @@ public record PostSummaryResponse(
     String summary,
     List<String> tags,
     PostCategory category,
-    String userId,
+    Long accountId,
     String nickname,
     LocalDateTime createdAt,
     LocalDateTime modifiedAt
@@ -24,7 +24,7 @@ public record PostSummaryResponse(
             post.getSummary(),
             post.getTags(),
             post.getCategory(),
-            post.getUserId(),
+            post.getAccountId(),
             post.getNickname(),
             post.getCreatedAt(),
             post.getModifiedAt()

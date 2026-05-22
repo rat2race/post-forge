@@ -58,7 +58,7 @@ class PostControllerValidationTest {
             .andExpect(jsonPath("$.validation.title").exists())
             .andExpect(jsonPath("$.validation.content").exists());
 
-        verify(postService, never()).savePost(any(), any(), any(), any(), any());
+        verify(postService, never()).savePost(any(), any(), any(), any());
     }
 
     @Test

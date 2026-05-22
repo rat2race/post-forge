@@ -21,22 +21,22 @@ public class PostLikeService extends AbstractLikeService {
     private final PostRepository postRepository;
 
     @Transactional
-    public LikeResponse like(Long postId, String userId) {
-        return likeTarget(postId, userId);
+    public LikeResponse like(Long postId, Long accountId) {
+        return likeTarget(postId, accountId);
     }
 
     @Transactional
-    public LikeResponse unlike(Long postId, String userId) {
-        return unlikeTarget(postId, userId);
+    public LikeResponse unlike(Long postId, Long accountId) {
+        return unlikeTarget(postId, accountId);
     }
 
-    public LikeResponse getLikeInfo(Long postId, String userId) {
+    public LikeResponse getLikeInfo(Long postId, Long accountId) {
         if (postId == null) {
             throw new CustomException(CommonErrorCode.INVALID_INPUT);
         }
 
         long likeCount = postLikeRepository.countByPost_Id(postId);
-        boolean liked = userId != null && postLikeRepository.existsByPost_IdAndUserId(postId, userId);
+        boolean liked = accountId != null && postLikeRepository.existsByPost_IdAndAccountId(postId, accountId);
 
         return new LikeResponse(liked, likeCount);
     }
@@ -45,18 +45,18 @@ public class PostLikeService extends AbstractLikeService {
         return getLikeCountMap(postIds);
     }
 
-    public Set<Long> getLikedPostIds(List<Long> postIds, String userId) {
-        return getLikedTargetIds(postIds, userId);
+    public Set<Long> getLikedPostIds(List<Long> postIds, Long accountId) {
+        return getLikedTargetIds(postIds, accountId);
     }
 
     @Override
-    protected boolean existsByTargetIdAndUserId(Long targetId, String userId) {
-        return postLikeRepository.existsByPost_IdAndUserId(targetId, userId);
+    protected boolean existsByTargetIdAndAccountId(Long targetId, Long accountId) {
+        return postLikeRepository.existsByPost_IdAndAccountId(targetId, accountId);
     }
 
     @Override
-    protected void saveLike(Long targetId, String userId) {
-        postLikeRepository.save(PostLike.of(postRepository.getReferenceById(targetId), userId));
+    protected void saveLike(Long targetId, Long accountId) {
+        postLikeRepository.save(PostLike.of(postRepository.getReferenceById(targetId), accountId));
     }
 
     @Override
@@ -70,8 +70,8 @@ public class PostLikeService extends AbstractLikeService {
     }
 
     @Override
-    protected void deleteByTargetIdAndUserId(Long targetId, String userId) {
-        postLikeRepository.deleteByPost_IdAndUserId(targetId, userId);
+    protected void deleteByTargetIdAndAccountId(Long targetId, Long accountId) {
+        postLikeRepository.deleteByPost_IdAndAccountId(targetId, accountId);
     }
 
     @Override
@@ -80,7 +80,7 @@ public class PostLikeService extends AbstractLikeService {
     }
 
     @Override
-    protected Set<Long> findLikedTargetIds(String userId, List<Long> targetIds) {
-        return postLikeRepository.findLikedPostIdsByUserIdAndPostIds(userId, targetIds);
+    protected Set<Long> findLikedTargetIds(Long accountId, List<Long> targetIds) {
+        return postLikeRepository.findLikedPostIdsByAccountIdAndPostIds(accountId, targetIds);
     }
 }

@@ -18,20 +18,20 @@ public class LoginAttemptGuard {
     private final RedisTemplate<String, String> redisTemplate;
     private final LoginProtectionProperties properties;
 
-    public void guard(String userId, String clientIp) {
-        if (!properties.isEnabled() || isBlank(userId)) {
+    public void guard(String username, String clientIp) {
+        if (!properties.isEnabled() || isBlank(username)) {
             return;
         }
 
         try {
-            String normalizedUserId = normalize(userId);
-            String lockKey = lockKey(normalizedUserId);
-            if (Boolean.TRUE.equals(redisTemplate.hasKey(lockKey))) {
+            String normalizedUsername = normalize(username);
+            String lockKey = lockKey(normalizedUsername);
+            if (redisTemplate.hasKey(lockKey)) {
                 throw new CustomException(CommonErrorCode.TOO_MANY_REQUESTS);
             }
 
             incrementWithinLimit(
-                userRateKey(normalizedUserId),
+                usernameRateKey(normalizedUsername),
                 properties.getRateLimitWindowSeconds(),
                 properties.getUserLimitPerWindow()
             );
@@ -46,44 +46,44 @@ public class LoginAttemptGuard {
         } catch (CustomException e) {
             throw e;
         } catch (Exception e) {
-            log.warn("로그인 요청 가드 우회: userId={} clientIp={}", userId, clientIp, e);
+            log.warn("로그인 요청 가드 우회: username={} clientIp={}", username, clientIp, e);
         }
     }
 
-    public void recordFailure(String userId) {
-        if (!properties.isEnabled() || isBlank(userId)) {
+    public void recordFailure(String username) {
+        if (!properties.isEnabled() || isBlank(username)) {
             return;
         }
 
         try {
-            String normalizedUserId = normalize(userId);
+            String normalizedUsername = normalize(username);
             Long failures = incrementWithExpiry(
-                failureKey(normalizedUserId),
+                failureKey(normalizedUsername),
                 properties.getFailureWindowSeconds()
             );
 
             if (failures != null && failures >= properties.getFailureLimit()) {
                 redisTemplate.opsForValue()
-                    .set(lockKey(normalizedUserId), "1", properties.getLockSeconds(), TimeUnit.SECONDS);
+                    .set(lockKey(normalizedUsername), "1", properties.getLockSeconds(), TimeUnit.SECONDS);
                 throw new CustomException(CommonErrorCode.TOO_MANY_REQUESTS);
             }
         } catch (CustomException e) {
             throw e;
         } catch (Exception e) {
-            log.warn("로그인 실패 기록 우회: userId={}", userId, e);
+            log.warn("로그인 실패 기록 우회: username={}", username, e);
         }
     }
 
-    public void clearFailure(String userId) {
-        if (!properties.isEnabled() || isBlank(userId)) {
+    public void clearFailure(String username) {
+        if (!properties.isEnabled() || isBlank(username)) {
             return;
         }
 
         try {
-            String normalizedUserId = normalize(userId);
-            redisTemplate.delete(List.of(failureKey(normalizedUserId), lockKey(normalizedUserId)));
+            String normalizedUsername = normalize(username);
+            redisTemplate.delete(List.of(failureKey(normalizedUsername), lockKey(normalizedUsername)));
         } catch (Exception e) {
-            log.warn("로그인 실패 기록 초기화 우회: userId={}", userId, e);
+            log.warn("로그인 실패 기록 초기화 우회: username={}", username, e);
         }
     }
 
@@ -110,19 +110,19 @@ public class LoginAttemptGuard {
         return value == null || value.isBlank();
     }
 
-    private String userRateKey(String normalizedUserId) {
-        return "auth:login:rate:user:" + normalizedUserId;
+    private String usernameRateKey(String normalizedUsername) {
+        return "auth:login:rate:user:" + normalizedUsername;
     }
 
     private String ipRateKey(String clientIp) {
         return "auth:login:rate:ip:" + clientIp;
     }
 
-    private String failureKey(String normalizedUserId) {
-        return "auth:login:fail:" + normalizedUserId;
+    private String failureKey(String normalizedUsername) {
+        return "auth:login:fail:" + normalizedUsername;
     }
 
-    private String lockKey(String normalizedUserId) {
-        return "auth:login:lock:" + normalizedUserId;
+    private String lockKey(String normalizedUsername) {
+        return "auth:login:lock:" + normalizedUsername;
     }
 }

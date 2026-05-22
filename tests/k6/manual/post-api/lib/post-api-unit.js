@@ -12,7 +12,10 @@ const SEARCH_KEYWORD = envValue("SEARCH_KEYWORD", "k6");
 const API_SLEEP_SECONDS = envNumber("API_SLEEP_SECONDS", 0.1);
 const LIKE_SLEEP_SECONDS = envNumber("LIKE_SLEEP_SECONDS", 2.2);
 const UNLIKE_SLEEP_SECONDS = envNumber("UNLIKE_SLEEP_SECONDS", 4.3);
-const PERF_USER_ID = envValue("PERF_USER_ID", firstCsvValue(envValue("PERF_USER_IDS", "")));
+const PERF_USERNAME = envValue(
+  "PERF_USERNAME",
+  envValue("PERF_USER_ID", firstCsvValue(envValue("PERF_USER_IDS", ""))),
+);
 const PERF_PASSWORD = envValue("PERF_PASSWORD", "");
 const PERF_ACCESS_TOKEN = envValue("PERF_ACCESS_TOKEN", "");
 const PERF_AUTH_HEADER = envValue("PERF_AUTH_HEADER", "");
@@ -167,7 +170,7 @@ function setupUnit(config) {
 
   const seedPostId = numericId(PERF_POST_ID);
   const seedCommentId = numericId(PERF_COMMENT_ID);
-  const hasAuthMaterial = Boolean(PERF_AUTH_HEADER || PERF_ACCESS_TOKEN || (PERF_USER_ID && PERF_PASSWORD));
+  const hasAuthMaterial = Boolean(PERF_AUTH_HEADER || PERF_ACCESS_TOKEN || (PERF_USERNAME && PERF_PASSWORD));
   const wantsPostSeed = Boolean(config.seedPost === "required" || (config.seedPost === "optional" && hasAuthMaterial));
   const wantsCommentSeed = Boolean(config.seedComment === "required" || (config.seedComment === "optional" && hasAuthMaterial));
   const needsPostSeed = Boolean(wantsPostSeed && !seedPostId);
@@ -381,13 +384,13 @@ function login() {
     };
   }
 
-  if (!PERF_USER_ID || !PERF_PASSWORD) {
-    fail("Set PERF_ACCESS_TOKEN, PERF_AUTH_HEADER, PERF_USER_ID/PERF_PASSWORD, or PERF_USER_IDS/PERF_PASSWORD for post API unit scripts.");
+  if (!PERF_USERNAME || !PERF_PASSWORD) {
+    fail("Set PERF_ACCESS_TOKEN, PERF_AUTH_HEADER, PERF_USERNAME/PERF_PASSWORD, or PERF_USER_ID/PERF_PASSWORD for post API unit scripts.");
   }
 
   const res = http.post(
     `${BASE_URL}/auth/login`,
-    JSON.stringify({ userId: PERF_USER_ID, password: PERF_PASSWORD }),
+    JSON.stringify({ username: PERF_USERNAME, password: PERF_PASSWORD }),
     {
       headers: JSON_HEADERS,
       tags: { name: "SETUP_LOGIN" },
@@ -401,7 +404,7 @@ function login() {
   });
 
   if (!body?.accessToken) {
-    fail(`Login failed for PERF_USER_ID=${PERF_USER_ID}.`);
+    fail(`Login failed for PERF_USERNAME=${PERF_USERNAME}.`);
   }
 
   return {

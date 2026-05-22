@@ -1,6 +1,5 @@
 package dev.iamrat.app.config;
 
-import static dev.iamrat.support.openapi.OpenApiConfig.INTERNAL_API_KEY_SECURITY_SCHEME;
 import static dev.iamrat.support.openapi.OpenApiConfig.JWT_SECURITY_SCHEME;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,11 +26,11 @@ class PostForgeOpenApiGroupsTest {
     }
 
     @Test
-    @DisplayName("internal endpoint 정책은 JWT와 internal API key를 대안 security로 표시한다")
-    void customize_addsInternalRequirementFromExplicitPolicy() throws Exception {
+    @DisplayName("internal endpoint 정책은 JWT security requirement를 추가한다")
+    void customize_addsJwtRequirementForInternalPolicy() throws Exception {
         Operation operation = customize(InternalController.class, "ingest");
 
-        assertSecuritySchemes(operation, JWT_SECURITY_SCHEME, INTERNAL_API_KEY_SECURITY_SCHEME);
+        assertSecuritySchemes(operation, JWT_SECURITY_SCHEME);
     }
 
     @Test
@@ -81,10 +80,7 @@ class PostForgeOpenApiGroupsTest {
         }
     }
 
-    @OpenApiSecurityPolicy({
-            OpenApiSecurityPolicy.Scheme.JWT,
-            OpenApiSecurityPolicy.Scheme.INTERNAL_API_KEY
-    })
+    @OpenApiSecurityPolicy(OpenApiSecurityPolicy.Scheme.JWT)
     static class InternalController {
         public void ingest() {
         }

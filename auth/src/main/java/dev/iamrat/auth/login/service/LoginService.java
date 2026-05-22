@@ -1,6 +1,6 @@
 package dev.iamrat.auth.login.service;
 
-import dev.iamrat.core.global.security.UserPrincipal;
+import dev.iamrat.auth.login.dto.CustomUserDetails;
 import dev.iamrat.auth.login.dto.LoginRequest;
 import dev.iamrat.auth.login.support.LoginAttemptGuard;
 import dev.iamrat.auth.token.dto.JwtResponse;
@@ -22,29 +22,29 @@ public class LoginService {
     private final LoginAttemptGuard loginAttemptGuard;
     
     public JwtResponse login(LoginRequest request, String clientIp) {
-        loginAttemptGuard.guard(request.userId(), clientIp);
+        loginAttemptGuard.guard(request.username(), clientIp);
 
         UsernamePasswordAuthenticationToken authenticationToken =
-            UsernamePasswordAuthenticationToken.unauthenticated(request.userId(), request.password());
+            UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password());
 
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(authenticationToken);
         } catch (AuthenticationException e) {
-            loginAttemptGuard.recordFailure(request.userId());
+            loginAttemptGuard.recordFailure(request.username());
             throw e;
         }
 
-        loginAttemptGuard.clearFailure(request.userId());
+        loginAttemptGuard.clearFailure(request.username());
         log.info("사용자 로그인: {}", authentication.getName());
         
-        UserPrincipal userDetails = (UserPrincipal) authentication.getPrincipal();
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         
-        return jwtProvider.createToken(authentication.getName(), userDetails.getNickname(), authentication.getAuthorities());
+        return jwtProvider.createToken(userDetails.accountId(), authentication.getAuthorities());
     }
     
-    public void logout(String userId) {
-        jwtProvider.deleteToken(userId);
-        log.info("사용자 로그아웃: {}", userId);
+    public void logout(Long accountId) {
+        jwtProvider.deleteToken(accountId);
+        log.info("사용자 로그아웃: accountId={}", accountId);
     }
 }

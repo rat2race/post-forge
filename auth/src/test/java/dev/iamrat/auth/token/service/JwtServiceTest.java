@@ -47,15 +47,14 @@ class JwtServiceTest {
     @Test
     @DisplayName("올바른 파라미터로 생성한 토큰을 파싱하면 subject와 roles가 일치한다")
     void generateToken_validParams_claimsMatch() {
-        String userId = "MockUserId";
-        String userNickname = "MockUserNickname";
+        Long accountId = 1L;
         List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
 
-        String accessToken = jwtService.generateAccessToken(userId, userNickname, authorities);
+        String accessToken = jwtService.generateAccessToken(accountId, authorities);
         Claims claims = jwtService.parseClaims(accessToken);
 
-        assertThat(claims.getSubject()).isEqualTo(userId);
-        assertThat(claims.get("nickname")).isEqualTo(userNickname);
+        assertThat(claims.getSubject()).isEqualTo("1");
+        assertThat(claims.get("nickname")).isNull();
         assertThat(claims.get("roles", List.class))
             .isEqualTo(List.of("ROLE_USER"));
     }
@@ -63,7 +62,7 @@ class JwtServiceTest {
     @Test
     @DisplayName("잘못된 파라미터로 토큰 생성하면 INVALID_TOKEN 예외가 발생한다")
     void generateToken_blankSubject_throwsInvalidToken() {
-        assertThatThrownBy(() -> jwtService.generateAccessToken(null, null, List.of()))
+        assertThatThrownBy(() -> jwtService.generateAccessToken(null, List.of()))
             .isInstanceOf(CustomException.class)
             .satisfies(exception ->
                 assertThat(((CustomException) exception).getErrorCode())
@@ -74,9 +73,9 @@ class JwtServiceTest {
     @DisplayName("Redis에 토큰이 없으면 validateRefreshToken이 INVALID_TOKEN 예외를 던진다")
     void validateRefreshToken_notFound_throwsInvalidToken() {
         given(redisTemplate.opsForValue()).willReturn(valueOperations);
-        given(valueOperations.get("refresh_token:anonymous")).willReturn(null);
+        given(valueOperations.get("refresh_token:1")).willReturn(null);
 
-        assertThatThrownBy(() -> jwtService.validateRefreshToken("anonymous", "some-token"))
+        assertThatThrownBy(() -> jwtService.validateRefreshToken(1L, "some-token"))
             .isInstanceOf(CustomException.class)
             .satisfies(exception ->
                 assertThat(((CustomException) exception).getErrorCode())
@@ -87,9 +86,9 @@ class JwtServiceTest {
     @DisplayName("저장된 토큰과 다르면 validateRefreshToken이 INVALID_TOKEN 예외를 던진다")
     void validateRefreshToken_mismatch_throwsInvalidToken() {
         given(redisTemplate.opsForValue()).willReturn(valueOperations);
-        given(valueOperations.get("refresh_token:testuser")).willReturn("correct-token");
+        given(valueOperations.get("refresh_token:1")).willReturn("correct-token");
 
-        assertThatThrownBy(() -> jwtService.validateRefreshToken("testuser", "wrong-token"))
+        assertThatThrownBy(() -> jwtService.validateRefreshToken(1L, "wrong-token"))
             .isInstanceOf(CustomException.class)
             .satisfies(exception ->
                 assertThat(((CustomException) exception).getErrorCode())
@@ -105,7 +104,7 @@ class JwtServiceTest {
         expiredProperties.setRefreshTokenValidity(0L);
 
         JwtService expiredJwtService = new JwtService(expiredProperties, redisTemplate);
-        String expiredToken = expiredJwtService.generateAccessToken("MockUserId", "MockUserNickname", List.of());
+        String expiredToken = expiredJwtService.generateAccessToken(1L, List.of());
 
         assertThatThrownBy(() -> jwtService.parseClaims(expiredToken))
             .isInstanceOf(CustomException.class)
@@ -123,7 +122,7 @@ class JwtServiceTest {
         tamperedProperties.setRefreshTokenValidity(7L);
 
         JwtService tamperedJwtService = new JwtService(tamperedProperties, redisTemplate);
-        String tamperedToken = tamperedJwtService.generateAccessToken("user", "nickname", List.of());
+        String tamperedToken = tamperedJwtService.generateAccessToken(1L, List.of());
 
         assertThatThrownBy(() -> jwtService.parseClaims(tamperedToken))
             .isInstanceOf(CustomException.class)

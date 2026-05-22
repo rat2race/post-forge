@@ -41,12 +41,12 @@ class AccountServiceTest {
     @DisplayName("General 계정은 LOCAL provider와 인코딩된 비밀번호로 생성한다")
     void createGeneralAccount_setsLocalAccountFields() {
         given(passwordEncoder.encode("Test1234!")).willReturn("encoded-password");
-        given(accountRepository.save(any(Account.class))).willAnswer(invocation -> invocation.getArgument(0));
+        given(accountRepository.saveAndFlush(any(Account.class))).willAnswer(invocation -> invocation.getArgument(0));
 
-        Account result = accountService.createGeneralAccount("testuser1", "Test1234!", "test@example.com", "길동이");
+        Account result = accountService.createGeneralAccount("testuser1", "Test1234!", " Test@Example.COM ", "길동이");
 
         ArgumentCaptor<Account> accountCaptor = ArgumentCaptor.forClass(Account.class);
-        verify(accountRepository).save(accountCaptor.capture());
+        verify(accountRepository).saveAndFlush(accountCaptor.capture());
         Account saved = accountCaptor.getValue();
 
         assertThat(result).isSameAs(saved);
@@ -63,12 +63,12 @@ class AccountServiceTest {
     @Test
     @DisplayName("OAuth 계정은 provider identity와 비밀번호 없음으로 생성한다")
     void createOAuthAccount_setsOAuthAccountFields() {
-        given(accountRepository.save(any(Account.class))).willAnswer(invocation -> invocation.getArgument(0));
+        given(accountRepository.saveAndFlush(any(Account.class))).willAnswer(invocation -> invocation.getArgument(0));
 
-        Account result = accountService.createOAuthAccount("GOOGLE", "google-user-123", "test@gmail.com", "oauthUser");
+        Account result = accountService.createOAuthAccount("GOOGLE", "google-user-123", " Test@Gmail.COM ", "oauthUser");
 
         ArgumentCaptor<Account> accountCaptor = ArgumentCaptor.forClass(Account.class);
-        verify(accountRepository).save(accountCaptor.capture());
+        verify(accountRepository).saveAndFlush(accountCaptor.capture());
         verify(passwordEncoder, never()).encode(any());
 
         Account saved = accountCaptor.getValue();
@@ -96,6 +96,23 @@ class AccountServiceTest {
                 .isEqualTo(AuthErrorCode.ACCOUNT_NOT_ACTIVE));
 
         assertThat(account.getNickname()).isEqualTo("tester");
+    }
+
+    @Test
+    @DisplayName("이미 사용 중인 닉네임이면 DUPLICATE_NICKNAME 예외를 던진다")
+    void updateNickname_duplicateNickname_throwsDuplicateNickname() {
+        Account account = account(AccountStatus.ACTIVE, "LOCAL", "encoded-password");
+
+        given(accountRepository.findWithRolesById(1L)).willReturn(Optional.of(account));
+        given(accountRepository.existsByNickname("newNick")).willReturn(true);
+
+        assertThatThrownBy(() -> accountService.updateNickname(1L, "newNick"))
+            .isInstanceOf(CustomException.class)
+            .satisfies(exception -> assertThat(((CustomException) exception).getErrorCode())
+                .isEqualTo(AuthErrorCode.DUPLICATE_NICKNAME));
+
+        assertThat(account.getNickname()).isEqualTo("tester");
+        verify(accountRepository, never()).flush();
     }
 
     @Test

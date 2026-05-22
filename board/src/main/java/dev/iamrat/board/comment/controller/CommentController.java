@@ -38,8 +38,7 @@ public class CommentController {
                 postId,
                 commentRequest.parentId(),
                 commentRequest.content(),
-                user.getUserId(),
-                user.getNickname()
+                accountId(user)
         );
 
         return ResponseEntity
@@ -53,14 +52,14 @@ public class CommentController {
             @PageableDefault(size = 50, sort = "createdAt", direction = Direction.ASC) Pageable pageable,
             @AuthenticationPrincipal UserPrincipal user
     ) {
-        String userId = user != null ? user.getUserId() : null;
-        Page<CommentDetailResponse> commentsByPost = commentService.getCommentsByPost(postId, pageable, userId);
+        Long accountId = optionalAccountId(user);
+        Page<CommentDetailResponse> commentsByPost = commentService.getCommentsByPost(postId, pageable, accountId);
 
         return ResponseEntity.ok(PageResponse.from(commentsByPost));
     }
 
     @PutMapping("/{commentId:\\d+}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('USER') and @commentService.isCommentOwner(#commentId, authentication.name)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER') and @commentService.isCommentOwner(#commentId, principal.accountId)")
     public ResponseEntity<CommentSummaryResponse> updateComment(
             @PathVariable Long commentId,
             @RequestBody @Valid CommentRequest commentRequest
@@ -74,7 +73,7 @@ public class CommentController {
     }
 
     @DeleteMapping("/{commentId:\\d+}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('USER') and @commentService.isCommentOwner(#commentId, authentication.name)")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('USER') and @commentService.isCommentOwner(#commentId, principal.accountId)")
     public ResponseEntity<MessageResponse> deleteComment(
             @PathVariable Long commentId
     ) {
@@ -89,7 +88,7 @@ public class CommentController {
             @PathVariable Long commentId,
             @AuthenticationPrincipal UserPrincipal user
     ) {
-        LikeResponse likeStatus = commentService.likeComment(commentId, user.getUserId());
+        LikeResponse likeStatus = commentService.likeComment(commentId, accountId(user));
 
         return ResponseEntity.ok(likeStatus);
     }
@@ -100,8 +99,16 @@ public class CommentController {
             @PathVariable Long commentId,
             @AuthenticationPrincipal UserPrincipal user
     ) {
-        LikeResponse likeStatus = commentService.unlikeComment(commentId, user.getUserId());
+        LikeResponse likeStatus = commentService.unlikeComment(commentId, accountId(user));
 
         return ResponseEntity.ok(likeStatus);
+    }
+
+    private static Long optionalAccountId(UserPrincipal user) {
+        return user != null ? accountId(user) : null;
+    }
+
+    private static Long accountId(UserPrincipal user) {
+        return user.getAccountId();
     }
 }

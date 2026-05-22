@@ -26,11 +26,11 @@ public class ViewCountService {
     private final RedisTemplate<String, String> redisTemplate;
     private final PostRepository postRepository;
 
-    public void incrementIfNew(Long postId, String visitorId) {
+    public void incrementIfNew(Long postId, Long accountId) {
         if (postId == null) throw new CustomException(CommonErrorCode.INVALID_INPUT);
-        if (visitorId == null || visitorId.isBlank()) throw new CustomException(CommonErrorCode.INVALID_INPUT);
+        if (accountId == null) throw new CustomException(CommonErrorCode.INVALID_INPUT);
         
-        String guardKey = VIEW_GUARD_PREFIX + postId + ":" + visitorId;
+        String guardKey = VIEW_GUARD_PREFIX + postId + ":" + accountId;
 
         Boolean isNew = redisTemplate.opsForValue()
                 .setIfAbsent(guardKey, "Viewed", VIEW_GUARD_TTL_HOURS, TimeUnit.HOURS);
