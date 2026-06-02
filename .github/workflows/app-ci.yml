@@ -2,7 +2,7 @@ name: APP-CI
 
 on:
   push:
-    branches: [ refactor/trend-platform ]
+    branches: [ refactor/postforge-mvp ]
 
 permissions:
   contents: read
@@ -43,11 +43,6 @@ jobs:
             --build-cache \
             --no-daemon
 
-      - name: Prepare runtime jar
-        run: |
-          mkdir -p docker-build
-          cp app/build/libs/app.jar docker-build/app.jar
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -61,7 +56,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: Dockerfile.runtime
+          file: Dockerfile
           push: true
           platforms: linux/amd64
           tags: |
@@ -77,4 +72,3 @@ jobs:
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY
           echo "| Image latest | \`${{ env.IMAGE_NAME }}:latest\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Image sha | \`${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Runtime jar | \`docker-build/app.jar\` |" >> $GITHUB_STEP_SUMMARY

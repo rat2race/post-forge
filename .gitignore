@@ -12,8 +12,6 @@ out/
 
 # Application Configuration (contains secrets)
 **/src/main/resources/application-secret.yml
-**/src/main/resources/application-local.yml
-**/src/main/resources/application-dev.yml
 
 # Logs
 logs/
@@ -40,39 +38,20 @@ tests/bruno/**/.env
 tests/k6/results/
 tests/k6/*.summary.json
 
-# Generated testing artifacts
-# Intentionally ignored: setup can recreate policy/Bruno/k6/SQL generated outputs.
 tests/**
-!tests/
-!tests/k6/
-!tests/k6/env.js
-!tests/k6/report.js
-!tests/k6/manual/
-!tests/k6/manual/performance.js
-!tests/k6/manual/collector/
-!tests/k6/manual/collector/**
-!tests/k6/manual/post-api/
-!tests/k6/manual/post-api/**
-!tests/bruno/
-!tests/bruno/api/
-!tests/bruno/api/manual/
-!tests/bruno/api/manual/performance/
-!tests/bruno/api/manual/performance/**
 
-# setup run state
-# Intentionally ignored: setup execution state and reports are local run outputs.
 setup/state/**
-!setup/state/.gitkeep
 setup/reports/**
 !setup/reports/.gitkeep
 
 # DB
-/docker/
-/redis/
+docker/
 
 # H2 DB
 **/data/*.db
-# Gemini CLI internal files
+
+# LLM CLI internal files
 .omx/
+.codex
 .codex-review/
 .codex_tmp/

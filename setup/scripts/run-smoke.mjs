@@ -182,7 +182,7 @@ function classifyFindings({ probe, bruno, k6, k6Analysis }) {
       area: "target",
       message: `BASE_URL is not reachable: ${probe.error || `HTTP ${probe.statusCode}`}`,
     });
-    improvements.push("Spring Boot 앱이 `BASE_URL`에서 실행 중인지 확인한다. DB/Redis만 떠 있어도 API smoke는 실패한다.");
+    improvements.push("Spring Boot 앱이 `BASE_URL`에서 실행 중인지 확인한다. DB만 떠 있어도 API smoke는 실패한다.");
   } else if (!probe.ok && smokePassed) {
     findings.push({
       severity: "info",
@@ -227,7 +227,7 @@ function classifyFindings({ probe, bruno, k6, k6Analysis }) {
         area: "k6",
         message: `k6 request failure rate is ${(failedRate * 100).toFixed(2)}%.`,
       });
-      improvements.push("실패율이 있으면 HTTP status, 애플리케이션 로그, DB/Redis 연결 상태를 먼저 확인한다.");
+      improvements.push("실패율이 있으면 HTTP status, 애플리케이션 로그, DB 연결 상태를 먼저 확인한다.");
     }
 
     if (checksRate < 1) {
@@ -244,7 +244,7 @@ function classifyFindings({ probe, bruno, k6, k6Analysis }) {
         area: "performance",
         message: `p95 latency is ${p95.toFixed(2)}ms, above the smoke threshold target of 1000ms.`,
       });
-      improvements.push("p95가 높으면 slow query, N+1 조회, Redis miss, 불필요한 외부 호출 여부를 확인한다.");
+      improvements.push("p95가 높으면 slow query, N+1 조회, 불필요한 외부 호출 여부를 확인한다.");
     } else if (avg > 500) {
       findings.push({
         severity: "info",
