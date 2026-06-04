@@ -5,6 +5,7 @@ import dev.iamrat.board.like.application.LikeResult;
 import dev.iamrat.board.like.application.PostLikeService;
 import dev.iamrat.board.post.domain.Post;
 import dev.iamrat.board.post.presentation.dto.PostDetailResponse;
+import dev.iamrat.board.post.presentation.dto.PostListResponse;
 import dev.iamrat.board.view.application.ViewCountService;
 import java.util.List;
 import java.util.Map;
@@ -27,14 +28,14 @@ public class PostQueryService {
     private final CommentQueryService commentQueryService;
     private final ViewCountService viewCountService;
 
-    public Page<PostDetailResponse> getPosts(Pageable pageable, Long accountId) {
+    public Page<PostListResponse> getPosts(Pageable pageable, Long accountId) {
         Page<Post> posts = postStore.findAll(pageable);
-        return toDetailPage(posts, pageable, accountId);
+        return toListPage(posts, pageable, accountId);
     }
 
-    public Page<PostDetailResponse> searchPosts(String keyword, Pageable pageable, Long accountId) {
+    public Page<PostListResponse> searchPosts(String keyword, Pageable pageable, Long accountId) {
         Page<Post> posts = postStore.findByKeyword(keyword, pageable);
-        return toDetailPage(posts, pageable, accountId);
+        return toListPage(posts, pageable, accountId);
     }
 
     public PostDetailResponse getPost(Long postId, Long accountId) {
@@ -53,7 +54,7 @@ public class PostQueryService {
         return getPost(postId, accountId);
     }
 
-    private Page<PostDetailResponse> toDetailPage(Page<Post> posts, Pageable pageable, Long accountId) {
+    private Page<PostListResponse> toListPage(Page<Post> posts, Pageable pageable, Long accountId) {
         List<Post> content = posts.getContent();
         if (content.isEmpty()) {
             return new PageImpl<>(List.of(), pageable, posts.getTotalElements());
@@ -68,8 +69,8 @@ public class PostQueryService {
         Map<Long, Long> likeCounts = postLikeService.getLikeCounts(postIds);
         Map<Long, Integer> commentCounts = commentQueryService.getCommentCounts(postIds);
 
-        List<PostDetailResponse> responses = content.stream()
-            .map(post -> PostDetailResponse.from(
+        List<PostListResponse> responses = content.stream()
+            .map(post -> PostListResponse.from(
                 post,
                 likedPostIds.contains(post.getId()),
                 likeCounts.getOrDefault(post.getId(), 0L),

@@ -93,7 +93,7 @@ public class ExceptionResponseHandler {
         if ("/favicon.ico".equals(e.getResourcePath()) || "favicon.ico".equals(e.getResourcePath())) {
             log.debug("No favicon resource found");
         } else {
-            log.warn("No resource found: {}", e.getResourcePath());
+            log.info("No resource found: {}", e.getResourcePath());
         }
         return buildErrorResponse(CommonErrorCode.RESOURCE_NOT_FOUND);
     }

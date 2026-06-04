@@ -7,7 +7,7 @@
 - Application profile: local Spring Boot `:app:bootRun`
 - Infrastructure: PostgreSQL only
 - Excluded: Redis, external object storage, AI/vector/search workers, monitoring exporters
-- Test tools: Bruno API smoke, k6 API unit scripts, k6 mixed traffic, k6 traffic surge
+- Test tools: project-owned Bruno requests and k6 scripts
 - Report root: `docs/performance/manual-runs/<run-id>/`
 
 ## Run ID
@@ -51,16 +51,24 @@ RUN_ID="$(date +%Y%m%d-%H%M%S)-mvp-baseline"
 
 ## Commands
 
-Smoke and API unit run은 `setup/` wrapper가 report 경로를 만든다.
+도구가 없으면 먼저 설치한다.
+
+```bash
+./scripts/install-test-tools.sh
+./scripts/verify-test-tools.sh
+```
+
+k6 run은 프로젝트가 직접 관리하는 script를 지정해서 실행한다.
 
 ```bash
 RUN_ID="$(date +%Y%m%d-%H%M%S)-mvp-baseline"
 REPORT_DIR="docs/performance/manual-runs/${RUN_ID}"
+mkdir -p "${REPORT_DIR}"
 
 BASE_URL=http://localhost:8080 \
-K6_RUN_ID="${RUN_ID}" \
-K6_REPORT_ROOT=docs/performance/manual-runs \
-./setup/run-k6 manual/performance --scenario local-realistic
+k6 run \
+  --summary-export "${REPORT_DIR}/summary.json" \
+  tests/k6/manual/performance.js
 ```
 
 Surge profile:
@@ -69,19 +77,19 @@ Surge profile:
 RUN_ID="$(date +%Y%m%d-%H%M%S)-mvp-surge"
 
 BASE_URL=http://localhost:8080 \
-K6_RUN_ID="${RUN_ID}" \
-K6_REPORT_ROOT=docs/performance/manual-runs \
-./setup/run-k6 manual/traffic-surge-template --scenario traffic-surge
+k6 run \
+  --summary-export "docs/performance/manual-runs/${RUN_ID}/summary.json" \
+  tests/k6/manual/traffic-surge-template.js
 ```
 
 인증 쓰기 트래픽을 포함할 때는 짧은 수명의 로컬 access token만 환경변수로 넘긴다.
 
 ```bash
-PERF_ACCESS_TOKEN="$PERF_ACCESS_TOKEN" \
+ACCESS_TOKEN="$ACCESS_TOKEN" \
 BASE_URL=http://localhost:8080 \
-K6_RUN_ID="${RUN_ID}" \
-K6_REPORT_ROOT=docs/performance/manual-runs \
-./setup/run-k6 manual/traffic-surge-template --scenario traffic-surge
+k6 run \
+  --summary-export "docs/performance/manual-runs/${RUN_ID}/summary.json" \
+  tests/k6/manual/traffic-surge-template.js
 ```
 
 ## Metrics to record

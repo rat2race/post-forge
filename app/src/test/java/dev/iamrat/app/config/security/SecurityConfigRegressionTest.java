@@ -4,6 +4,8 @@ import dev.iamrat.auth.security.infrastructure.handler.JwtAccessDeniedHandler;
 import dev.iamrat.auth.security.infrastructure.handler.JwtAuthenticationEntryPoint;
 import dev.iamrat.auth.token.application.TokenService;
 import dev.iamrat.auth.login.application.CustomUserDetailsService;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -33,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -76,20 +80,62 @@ class SecurityConfigRegressionTest {
                 .roles("USER")
                 .build();
             return userDetails;
-        }).given(customUserDetailsService).loadUserByUsername(org.mockito.ArgumentMatchers.anyString());
+        }).given(customUserDetailsService).loadUserByUsername(anyString());
     }
 
     @Test
-    @DisplayName("게시글 상세 조회는 인증 없이 허용한다")
-    void getPostDetail_allowsAnonymousAccess() throws Exception {
+    @DisplayName("게시글 목록 조회는 인증 없이 허용한다")
+    void getPosts_allowsAnonymousAccess() throws Exception {
+        mockMvc.perform(get("/posts"))
+            .andExpect(status().isOk())
+            .andExpect(content().string("posts"));
+    }
+
+    @Test
+    @DisplayName("게시글 상세 조회는 익명 사용자를 차단한다")
+    void getPostDetail_rejectsAnonymousAccess() throws Exception {
+        mockMvc.perform(get("/posts/1"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("게시글 상세 조회는 USER 권한이면 허용한다")
+    void getPostDetail_allowsUserRole() throws Exception {
         mockMvc.perform(get("/posts/1"))
             .andExpect(status().isOk())
             .andExpect(content().string("post-detail"));
     }
 
     @Test
-    @DisplayName("댓글 조회는 인증 없이 허용한다")
-    void getComments_allowsAnonymousAccess() throws Exception {
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("게시글 상세 조회는 ADMIN 권한이면 허용한다")
+    void getPostDetail_allowsAdminRole() throws Exception {
+        mockMvc.perform(get("/posts/1"))
+            .andExpect(status().isOk())
+            .andExpect(content().string("post-detail"));
+    }
+
+    @Test
+    @DisplayName("댓글 조회는 익명 사용자를 차단한다")
+    void getComments_rejectsAnonymousAccess() throws Exception {
+        mockMvc.perform(get("/posts/1/comments"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("댓글 조회는 USER 권한이면 허용한다")
+    void getComments_allowsUserRole() throws Exception {
+        mockMvc.perform(get("/posts/1/comments"))
+            .andExpect(status().isOk())
+            .andExpect(content().string("comments"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("댓글 조회는 ADMIN 권한이면 허용한다")
+    void getComments_allowsAdminRole() throws Exception {
         mockMvc.perform(get("/posts/1/comments"))
             .andExpect(status().isOk())
             .andExpect(content().string("comments"));
@@ -206,6 +252,20 @@ class SecurityConfigRegressionTest {
             .andExpect(status().isForbidden());
     }
 
+    @Test
+    @DisplayName("ERROR dispatch는 인증 오류로 덮지 않고 원래 오류 상태를 반환한다")
+    void errorDispatch_preservesOriginalErrorStatusForAnonymousRequest() throws Exception {
+        mockMvc.perform(get("/error")
+                .accept(MediaType.APPLICATION_JSON)
+                .with(request -> {
+                    request.setDispatcherType(DispatcherType.ERROR);
+                    request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, HttpStatus.NOT_ACCEPTABLE.value());
+                    request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/posts");
+                    return request;
+                }))
+            .andExpect(status().isNotAcceptable());
+    }
+
     @EnableAutoConfiguration
     @Import({
         SecurityConfig.class,
@@ -224,6 +284,11 @@ class SecurityConfigRegressionTest {
     @RestController
     @RequestMapping("/posts")
     static class DummyPostController {
+
+        @GetMapping
+        String getPosts() {
+            return "posts";
+        }
 
         @GetMapping("/{postId}")
         String getPost(@PathVariable Long postId) {

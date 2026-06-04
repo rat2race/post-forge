@@ -6,6 +6,7 @@ import dev.iamrat.board.post.application.PostCommandService;
 import dev.iamrat.board.post.application.PostInteractionService;
 import dev.iamrat.board.post.application.PostQueryService;
 import dev.iamrat.board.post.presentation.dto.PostDetailResponse;
+import dev.iamrat.board.post.presentation.dto.PostListResponse;
 import dev.iamrat.board.post.presentation.dto.PostRequest;
 import dev.iamrat.board.post.presentation.dto.PostSummaryResponse;
 import dev.iamrat.core.global.dto.MessageResponse;
@@ -53,14 +54,14 @@ public class PostController {
     }
 
     @GetMapping
-    public ResponseEntity<PageResponse<PostDetailResponse>> getPosts(
+    public ResponseEntity<PageResponse<PostListResponse>> getPosts(
         @RequestParam(required = false) String keyword,
         @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @AuthenticationPrincipal UserPrincipal user
     ) {
         Long accountId = optionalAccountId(user);
 
-        Page<PostDetailResponse> posts = keyword != null
+        Page<PostListResponse> posts = keyword != null
             ? postQueryService.searchPosts(keyword, pageable, accountId)
             : postQueryService.getPosts(pageable, accountId);
 

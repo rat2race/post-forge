@@ -4,6 +4,7 @@ import dev.iamrat.board.support.error.BoardErrorCode;
 import dev.iamrat.board.post.application.PostCommandService;
 import dev.iamrat.board.post.application.PostQueryService;
 import dev.iamrat.board.post.presentation.dto.PostDetailResponse;
+import dev.iamrat.board.post.presentation.dto.PostListResponse;
 import dev.iamrat.board.post.presentation.dto.PostSummaryResponse;
 import dev.iamrat.board.view.application.ViewCountService;
 import dev.iamrat.board.integration.security.WithMockAccount;
@@ -75,13 +76,14 @@ class PostIntegrationTest {
         assertThat(detail.nickname()).isEqualTo("테스터");
 
         Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<PostDetailResponse> posts = postQueryService.getPosts(pageable, 1L);
+        Page<PostListResponse> posts = postQueryService.getPosts(pageable, 1L);
 
         assertThat(posts.getNumber()).isZero();
         assertThat(posts.getSize()).isEqualTo(20);
         assertThat(posts.getContent())
-            .extracting(PostDetailResponse::id)
+            .extracting(PostListResponse::id)
             .contains(saved.id());
+        assertThat(posts.getContent().getFirst().commentCount()).isZero();
     }
 
     @Test

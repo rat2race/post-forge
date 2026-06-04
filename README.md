@@ -24,7 +24,7 @@ PostForge는 계정 인증과 게시판 기능만 남긴 Spring Boot MVP 백엔�
 - OpenAPI/Swagger, Actuator, Prometheus monitoring
 - S3 파일 업로드와 게시글 첨부 파일
 - outbox/event relay, 모듈 간 domain event
-- Bruno/k6 성능 테스트 자산과 별도 setup 패키지
+- Bruno/k6 테스트 코드 자산
 
 ## Project Layout
 
@@ -87,6 +87,15 @@ docker compose --env-file .env.example -f docker-compose.prod.yml config --quiet
 
 ```bash
 ./gradlew clean test :app:bootJar --continue
+```
+
+## Test Tools
+
+Bruno/k6 테스트 코드는 이 저장소에서 자동 생성하지 않는다. 도구 설치만 필요하면 아래 스크립트를 사용한다.
+
+```bash
+./scripts/install-test-tools.sh
+./scripts/verify-test-tools.sh
 ```
 
 ## API Surface

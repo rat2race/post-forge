@@ -1,5 +1,6 @@
 package dev.iamrat.app.config.security;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
@@ -23,11 +24,7 @@ public class PostForgeAuthorizationRules {
 
     private static final String[] PUBLIC_GET = {
             "/posts",
-            "/api/posts",
-            "/posts/*",
-            "/api/posts/*",
-            "/posts/*/comments",
-            "/api/posts/*/comments"
+            "/api/posts"
     };
 
     private static final String[] USER_OR_ADMIN = {
@@ -59,6 +56,7 @@ public class PostForgeAuthorizationRules {
         AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry requests
     ) {
         requests
+            .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
             .requestMatchers(PUBLIC).permitAll()
             .requestMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
             .requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()

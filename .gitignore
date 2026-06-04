@@ -40,10 +40,6 @@ tests/k6/*.summary.json
 
 tests/**
 
-setup/state/**
-setup/reports/**
-!setup/reports/.gitkeep
-
 # DB
 docker/
 
