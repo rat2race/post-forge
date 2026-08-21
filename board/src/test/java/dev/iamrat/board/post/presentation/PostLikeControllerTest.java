@@ -4,7 +4,6 @@ import dev.iamrat.board.like.application.LikeResult;
 import dev.iamrat.board.post.application.PostCommandService;
 import dev.iamrat.board.post.application.PostInteractionService;
 import dev.iamrat.board.post.application.PostQueryService;
-import dev.iamrat.board.purchase.application.PurchaseVoteService;
 import dev.iamrat.core.account.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -44,9 +43,6 @@ class PostLikeControllerTest {
 
     @Mock
     private PostInteractionService postInteractionService;
-
-    @Mock
-    private PurchaseVoteService purchaseVoteService;
 
     @InjectMocks
     private PostController postController;

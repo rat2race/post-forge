@@ -144,38 +144,6 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
-    @DisplayName("상품 상세와 가격 이력 조회는 인증 없이 허용한다")
-    void productDetailAndPriceHistory_allowAnonymousAccess() throws Exception {
-        mockMvc.perform(get("/api/products/1"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("product-detail"));
-
-        mockMvc.perform(get("/api/products/1/prices"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("price-history"));
-    }
-
-    @Test
-    @DisplayName("가격 판정 API는 익명 사용자를 차단한다")
-    void priceCheck_rejectsAnonymousAccess() throws Exception {
-        mockMvc.perform(post("/api/price-checks")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @WithMockUser(roles = "USER")
-    @DisplayName("가격 판정 API는 USER 권한이면 허용한다")
-    void priceCheck_allowsUserRole() throws Exception {
-        mockMvc.perform(post("/api/price-checks")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("price-check"));
-    }
-
-    @Test
     @WithMockUser(roles = "USER")
     @DisplayName("제거된 가격 변동 게시 경로는 wildcard 허용에 걸리지 않는다")
     void removedPriceRoutes_areDenied() throws Exception {
@@ -272,26 +240,6 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
-    @DisplayName("구매 판단 투표는 익명 사용자를 차단한다")
-    void purchaseVote_rejectsAnonymousAccess() throws Exception {
-        mockMvc.perform(put("/api/posts/1/purchase-vote")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @WithMockUser(roles = "USER")
-    @DisplayName("구매 판단 투표는 USER 권한이면 허용한다")
-    void purchaseVote_allowsUserRole() throws Exception {
-        mockMvc.perform(put("/api/posts/1/purchase-vote")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("purchase-voted"));
-    }
-
-    @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("게시글 삭제는 ADMIN 권한이면 허용한다")
     void deletePost_allowsAdminRole() throws Exception {
@@ -326,27 +274,20 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
-    @DisplayName("상품 수집 관리자 경로는 익명 사용자를 차단한다")
-    void adminProductCollection_rejectsAnonymousAccess() throws Exception {
-        mockMvc.perform(post("/api/admin/collection-jobs/manual"))
-            .andExpect(status().isUnauthorized());
-    }
-
-    @Test
     @WithMockUser(roles = "USER")
-    @DisplayName("상품 수집 관리자 경로는 USER 권한을 차단한다")
-    void adminProductCollection_rejectsUserRole() throws Exception {
-        mockMvc.perform(post("/api/admin/collection-jobs/manual"))
+    @DisplayName("Ingest API는 USER 권한을 차단한다")
+    void ingestApi_rejectsUserRole() throws Exception {
+        mockMvc.perform(get("/api/ingest/ping"))
             .andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    @DisplayName("상품 수집 관리자 경로는 ADMIN 권한이면 허용한다")
-    void adminProductCollection_allowsAdminRole() throws Exception {
-        mockMvc.perform(post("/api/admin/collection-jobs/manual"))
+    @DisplayName("Ingest API는 ADMIN 권한이면 허용한다")
+    void ingestApi_allowsAdminRole() throws Exception {
+        mockMvc.perform(get("/api/ingest/ping"))
             .andExpect(status().isOk())
-            .andExpect(content().string("manual-collected"));
+            .andExpect(content().string("ingest"));
     }
 
     @Test
@@ -388,10 +329,7 @@ class SecurityConfigRegressionTest {
         DummyFileController.class,
         DummyAiController.class,
         DummyIngestController.class,
-        DummyProductController.class,
-        DummyPriceCheckController.class,
         DummyEmailVerificationController.class,
-        DummyAdminProductCollectionController.class,
         DummyAdminLaunchNewsController.class
     })
     static class TestApp {
@@ -446,20 +384,6 @@ class SecurityConfigRegressionTest {
     }
 
     @RestController
-    static class DummyProductController {
-
-        @GetMapping("/api/products/{productId:\\d+}")
-        String getProduct(@PathVariable Long productId) {
-            return "product-detail";
-        }
-
-        @GetMapping("/api/products/{productId:\\d+}/prices")
-        String getPriceHistory(@PathVariable Long productId) {
-            return "price-history";
-        }
-    }
-
-    @RestController
     static class DummyEmailVerificationController {
 
         @GetMapping("/api/auth/email/verify")
@@ -495,11 +419,6 @@ class SecurityConfigRegressionTest {
             return "liked";
         }
 
-        @PutMapping("/{postId}/purchase-vote")
-        @PreAuthorize("hasRole('USER')")
-        String votePurchase(@PathVariable Long postId) {
-            return "purchase-voted";
-        }
     }
 
     @RestController
@@ -557,25 +476,6 @@ class SecurityConfigRegressionTest {
         @GetMapping("/ping")
         String ping() {
             return "ingest";
-        }
-    }
-
-    @RestController
-    static class DummyPriceCheckController {
-
-        @PostMapping("/api/price-checks")
-        String checkPrice(@RequestBody String ignored) {
-            return "price-check";
-        }
-    }
-
-    @RestController
-    @RequestMapping("/api/admin/collection-jobs")
-    static class DummyAdminProductCollectionController {
-
-        @PostMapping("/manual")
-        String collect() {
-            return "manual-collected";
         }
     }
 
