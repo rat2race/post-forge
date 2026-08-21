@@ -10,7 +10,11 @@ import dev.iamrat.board.integration.security.WithMockAccount;
 import dev.iamrat.core.account.AccountProfile;
 import dev.iamrat.core.account.AccountProfileManager;
 import dev.iamrat.core.account.AccountProfileReader;
-import dev.iamrat.core.event.DomainEventRecorder;
+import dev.iamrat.core.board.post.BoardCategory;
+import dev.iamrat.core.board.post.PostCategory;
+import dev.iamrat.core.board.post.PostPublishOrigin;
+import dev.iamrat.core.board.post.PostWriteCommand;
+import dev.iamrat.core.board.post.PostWriter;
 import dev.iamrat.core.global.exception.CustomException;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +48,9 @@ class PostIntegrationTest {
     @Autowired
     private PostQueryService postQueryService;
 
+    @Autowired
+    private PostWriter postWriter;
+
     @MockitoBean
     private ViewCountService viewCountService;
 
@@ -53,9 +60,6 @@ class PostIntegrationTest {
     @MockitoBean
     private AccountProfileManager accountProfileManager;
 
-    @MockitoBean
-    private DomainEventRecorder domainEventRecorder;
-
     @Test
     @WithMockAccount
     @DisplayName("게시글 생성 후 상세와 목록에서 동일한 데이터를 반환한다")
@@ -64,7 +68,12 @@ class PostIntegrationTest {
         // given
         given(accountProfileReader.getProfile(1L)).willReturn(new AccountProfile(1L, "테스터"));
         PostSummaryResponse saved = postCommandService.savePost(
-                "테스트 제목", "테스트 내용입니다. 10자 이상.", 1L, List.of());
+            "테스트 제목",
+            "테스트 내용입니다. 10자 이상.",
+            null,
+            1L,
+            List.of()
+        );
         given(viewCountService.getViewCount(saved.id())).willReturn(0L);
         given(viewCountService.getViewCounts(anyList())).willReturn(Map.of(saved.id(), 0L));
 
@@ -79,13 +88,66 @@ class PostIntegrationTest {
         assertThat(detail.nickname()).isEqualTo("테스터");
 
         Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<PostDetailResponse> posts = postQueryService.getPosts(pageable, 1L);
+        Page<PostDetailResponse> posts = postQueryService.getPosts(
+            null,
+            null,
+            null,
+            null,
+            pageable,
+            1L
+        );
 
         assertThat(posts.getNumber()).isZero();
         assertThat(posts.getSize()).isEqualTo(20);
         assertThat(posts.getContent())
             .extracting(PostDetailResponse::id)
             .contains(saved.id());
+    }
+
+    @Test
+    @WithMockAccount
+    @DisplayName("분야 카테고리 필터는 해당 분야의 게시글만 반환한다")
+    @Transactional
+    void getPosts_filtersByBoardCategory() {
+        Long digitalPostId = postWriter.write(new PostWriteCommand(
+            "디지털 신제품",
+            "디지털 신제품 소식입니다.",
+            null,
+            null,
+            1L,
+            "테스터",
+            PostCategory.GENERAL,
+            BoardCategory.DIGITAL,
+            PostPublishOrigin.USER
+        ));
+        Long livingPostId = postWriter.write(new PostWriteCommand(
+            "리빙 신제품",
+            "리빙 신제품 소식입니다.",
+            null,
+            null,
+            1L,
+            "테스터",
+            PostCategory.GENERAL,
+            BoardCategory.LIVING,
+            PostPublishOrigin.USER
+        ));
+        given(viewCountService.getViewCounts(anyList()))
+            .willReturn(Map.of(digitalPostId, 0L, livingPostId, 0L));
+
+        Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<PostDetailResponse> posts = postQueryService.getPosts(
+            null,
+            null,
+            BoardCategory.DIGITAL,
+            null,
+            pageable,
+            1L
+        );
+
+        assertThat(posts.getContent())
+            .extracting(PostDetailResponse::id)
+            .containsExactly(digitalPostId)
+            .doesNotContain(livingPostId);
     }
 
     @Test
@@ -97,6 +159,7 @@ class PostIntegrationTest {
         PostSummaryResponse saved = postCommandService.savePost(
             "수정 전 제목",
             "수정 전 게시글 내용입니다.",
+            null,
             1L,
             List.of()
         );
@@ -106,6 +169,7 @@ class PostIntegrationTest {
             saved.id(),
             "수정 후 제목",
             "수정 후 게시글 내용입니다.",
+            null,
             List.of()
         );
         PostDetailResponse detail = postQueryService.getPost(saved.id(), 1L);
@@ -125,6 +189,7 @@ class PostIntegrationTest {
         PostSummaryResponse saved = postCommandService.savePost(
             "삭제 대상 제목",
             "삭제 대상 게시글 내용입니다.",
+            null,
             1L,
             List.of()
         );
