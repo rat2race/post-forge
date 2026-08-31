@@ -10,6 +10,12 @@ public record KakaoUserInfo(
     Map<String, Object> kakaoAccount
 ) implements OAuth2UserProfile {
 
+    public KakaoUserInfo {
+        if (attributes == null) {
+            attributes = Collections.emptyMap();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public KakaoUserInfo(Map<String, Object> attributes) {
         this(

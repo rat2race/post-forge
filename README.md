@@ -90,11 +90,11 @@ docker compose --env-file .env.local -f docker-compose.local.yml up -d   # Postg
 ## Test
 
 ```bash
-./gradlew test            # 스모크 테스트
+./gradlew test            # 테스트
 ./gradlew :app:bootJar    # 실행 jar 생성
 ```
 
-테스트는 스모크 테스트뿐이고 모두 `app` 모듈에 있습니다. `auth`·`board`는 `app`의 보안 설정과 마이그레이션이 있어야 뜨므로
+테스트는 `KakaoUserInfoTest`를 빼면 스모크 테스트이고 모두 `app` 모듈에 있습니다. `auth`·`board`는 `app`의 보안 설정과 마이그레이션이 있어야 뜨므로
 조립된 앱에서 모듈별 주요 흐름을 보고, API 25개를 모두 한 번 이상 부릅니다.
 
 | 테스트 | 확인하는 것 |
@@ -103,6 +103,7 @@ docker compose --env-file .env.local -f docker-compose.local.yml up -d   # Postg
 | `AuthSmokeTest` | 메일 인증 가입, 로그인, 재발급, 로그아웃, 소셜 로그인, 관리자 권한, 계정 정지 |
 | `BoardSmokeTest` | 글·댓글 작성부터 삭제까지, 좋아요, 조회수 DB 반영, 프로필 변경 |
 | `ReadEndpointSmokeTest` | OSIV를 끈 상태의 게시글·댓글·계정 읽기 API |
+| `KakaoUserInfoTest` | 카카오 사용자 정보 응답에서 id·이메일 읽기, 응답이나 계정 정보가 비었을 때 |
 
 Testcontainers로 운영과 같은 PostgreSQL 이미지(`pgvector/pgvector:0.8.2-pg18-trixie`)와 Redis, Mailpit을 띄워 Flyway 이력을 적용하고
 `ddl-auto=validate`로 엔티티와 대조하므로 Docker가 필요합니다.
