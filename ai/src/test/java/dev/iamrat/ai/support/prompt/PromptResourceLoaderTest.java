@@ -28,7 +28,7 @@ class PromptResourceLoaderTest {
     void load_readsCommonAiPromptResources() {
         assertThat(loader.load("prompts/safety-policy.md")).contains("공통 보안 정책");
         assertThat(loader.load("prompts/launch-news-draft-system.md"))
-            .contains("verified new-product launch news article");
+            .contains("current news article");
         assertThat(loader.load("prompts/refusal-security.md")).contains("보안상 민감한 정보");
     }
 

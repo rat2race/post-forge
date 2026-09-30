@@ -131,6 +131,9 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | `GET /api/user/account` | USER | body 없음. JWT account ID로 현재 계정 조회 | `200 AccountResponse` | 인증 `401/403`; `404 USER_NOT_FOUND` |
 | `PATCH /api/user/account/nickname` | USER | body `AccountUpdateRequest` — 새 공개 닉네임 지정 | `200 MessageResponse` | `400 VALIDATION_ERROR`; 인증·비활성 `401/403`; `404 USER_NOT_FOUND`; `409 DUPLICATE_NICKNAME` |
 | `PATCH /api/user/account/password` | USER | body `PasswordUpdateRequest` — 현재 비밀번호로 본인 확인 후 새 비밀번호 저장 | `200 MessageResponse`; 기존 refresh token 폐기 | `400 VALIDATION_ERROR/INVALID_PASSWORD/OAUTH_PASSWORD_UPDATE_NOT_ALLOWED`; 인증·비활성 `401/403`; `404 USER_NOT_FOUND` |
+| `PUT /api/admin/accounts/{accountId}/roles/admin` | ADMIN | path `accountId` — 기존 관리자만 다른 활성 계정에 ADMIN 권한 부여. 본인 승격은 거절 | `204 No Content`; 이미 ADMIN이면 동일하게 성공 | 인증 `401/403`; 대상 없음 `404 USER_NOT_FOUND` |
+
+승격된 계정은 다시 로그인하거나 토큰을 재발급받아야 새 `ROLE_ADMIN`이 액세스 토큰에 반영된다.
 
 ### 요청 DTO와 파라미터 이유
 
@@ -258,8 +261,13 @@ Source는 “수집을 실행할지” 결정하지 않고, 결과를 DB에 저�
 | --- | --- | --- | --- | --- |
 | `POST /api/ingest/documents` | ADMIN | body `List<DocumentIngestRequest>` — 여러 원문을 공용 RAG 저장소에 chunk·embedding 저장. 사용자별 소유권·격리가 없어 운영자만 허용 | `200 DocumentIngestResult`; 빈 배열 금지 제약은 없고 vector store 저장 성공 시 0건 | `400 VALIDATION_ERROR/INVALID_INPUT`; 인증 `401/403`; vector store `503 DOCUMENT_STORE_UNAVAILABLE` |
 | `POST /api/admin/news-documents/manual` | ADMIN | body `ProductNewsIngestRequest` — keyword+topic query로 뉴스 수집 후 vector 문서화 | `200 ProductNewsIngestResult`; 검색 결과가 없으면 count 0 | `400 VALIDATION_ERROR/INVALID_INPUT`; 인증 `401/403`; vector store `503 DOCUMENT_STORE_UNAVAILABLE`; source 비활성·외부 runtime 오류는 현재 `500` |
-| `POST /api/admin/launch-news/manual` | ADMIN | body `LaunchNewsPublishRequest` — 뉴스 수집·벡터 적재·gate·RAG 초안·일일 한도·게시 출처 지정; manual origin은 `ADMIN_BACKFILL` | `200 LaunchNewsPublishResult`; 중복·광고·AI 생성 실패·일일 한도는 `skips`에 포함 | `400 VALIDATION_ERROR/INVALID_INPUT`; 인증 `401/403`; DB 충돌 `409`; source 비활성·외부 runtime 오류는 현재 `500` |
-| `POST /api/admin/news/digest` | ADMIN | body `DailyDigestPublishRequest` 선택(생략 가능) — `newsDate`의 출시뉴스 게시글을 분야별로 요약해 데일리 브리핑 게시 | `200 DailyDigestPublishResult`; 소스 없음·이미 게시·AI 생성 실패는 분야별 `skips`에 포함 | `400 INVALID_INPUT`(날짜 파싱 실패); 인증 `401/403` |
+| `POST /api/admin/launch-news/manual` | ADMIN | body `LaunchNewsPublishRequest`, 선택 header `Idempotency-Key` — 출시 뉴스 발행 작업 등록; origin은 `ADMIN_BACKFILL` | `202 NewsJobView` + `Location`; 작업 완료 전 응답 | `400 VALIDATION_ERROR/INVALID_INPUT`; 동일 키에 다른 요청 `409 JOB_REQUEST_CONFLICT`; 인증 `401/403` |
+| `POST /api/admin/news/digest` | ADMIN | 선택 body `DailyDigestPublishRequest`, 선택 header `Idempotency-Key` — 분야별 데일리 브리핑 작업 등록 | `202 NewsJobView` + `Location`; 작업 완료 전 응답 | `400 INVALID_INPUT`(날짜 파싱 실패); 동일 키에 다른 요청 `409 JOB_REQUEST_CONFLICT`; 인증 `401/403` |
+| `GET /api/admin/news/jobs/{jobId}` | ADMIN | path `jobId` — 등록된 발행 작업 상태·결과 조회 | `200 NewsJobView` | 인증 `401/403`; 없는 작업 `404 RESOURCE_NOT_FOUND` |
+
+`Idempotency-Key`는 최대 100자이며, 같은 관리자·작업 종류·키에 같은 요청을 다시 보내면 기존 `jobId`를 반환한다. 다른 입력에 키를 재사용하면 `409`다. 키를 생략하면 호출마다 새 작업이 등록된다.
+
+작업 상태는 `QUEUED → RUNNING → COMPLETED / COMPLETED_WITH_ERRORS / FAILED / INTERRUPTED`다. `COMPLETED`는 처리 종료를 뜻하며, 모든 기사의 게시 성공을 뜻하지 않는다. 성공·건너뜀 건수는 `result`에서 확인한다. `createdPostIds`는 처리 중 기록된 게시글 ID로, `INTERRUPTED`에서도 일부 게시 결과가 남을 수 있다. 수동 `LAUNCH_NEWS`·`DAILY_DIGEST` 작업은 자동 재시도하지 않는다. 자동 수집의 `NEWS_ARTICLE`·`NEWS_EMBEDDING`은 실패·중단 후 10분 뒤 다시 실행하며, 예정 시각은 `nextAttemptAt`으로 확인한다. 발행 작업에서 AI 생성 실패가 있으면 게시글이 일부 생성된 경우 `COMPLETED_WITH_ERRORS`, 한 건도 생성되지 않은 경우 `FAILED`로 표시합니다. 두 경우 모두 `result`의 건너뛴 사유를 확인할 수 있습니다.
 
 ### 요청 DTO와 파라미터 이유
 
@@ -280,7 +288,7 @@ Source는 “수집을 실행할지” 결정하지 않고, 결과를 DB에 저�
 
 ### 자동 게시 스케줄
 
-두 scheduler는 **Asia/Seoul** 시간대를 사용하며 기본 비활성이다. 수동 endpoint는 scheduler 설정과 무관하게 즉시 실행한다.
+두 scheduler는 **Asia/Seoul** 시간대를 사용하며 기본 비활성이다. 수동 endpoint는 scheduler 설정과 무관하게 즉시 작업을 등록한다. 스케줄러도 같은 작업 큐에 등록한다.
 
 | 작업 | 기본 주기 | 활성화 조건 | 주기 환경변수 |
 | --- | --- | --- | --- |
@@ -289,15 +297,17 @@ Source는 “수집을 실행할지” 결정하지 않고, 결과를 DB에 저�
 
 설정 위치는 `ingest.news.launch.scheduler.enabled`·`ingest.news.launch.cron`, `ingest.news.digest.scheduler.enabled`·`ingest.news.digest.cron`이다. 기본값과 전체 환경변수는 [application.yml](../../app/src/main/resources/application.yml), [.env.example](../../.env.example)을 따른다. 활성화 전 Naver 인증, LLM, PostgreSQL/PgVector 연결과 수집 키워드를 준비한다. 데일리 실행 자체는 이미 게시된 글과 LLM을 사용하므로 Naver 수집이 꺼져 있어도 실행할 수 있다.
 
-`tracked_keywords`는 뉴스 scheduler의 영속 실행 설정이다. 등록 API는 없고 DB에 직접 넣는다. 활성 row의 `keyword`, `displayCount`, `category`를 사용하며, 분야는 이 `category`(수동 게시에서는 요청의 `category`)로 정한다. LLM이 분야를 자동 판정하는 기능은 현재 없다. LLM은 선별된 기사의 본문·요약·태그 초안을 작성한다.
+자동 수집은 `INGEST_NEWS_COLLECTION_QUERIES`(기본 `기술,생활`)의 검색어를 최신순으로 조회한다. `INGEST_NEWS_COLLECTION_DISPLAY_COUNT`는 검색어당 1~100건이며 기본 5다. 등록 키워드나 사전 카테고리가 필요하지 않다. `tracked_keywords`는 기존 데이터 호환을 위해 남지만 자동 수집에서는 읽지 않는다.
 
-뉴스 작업은 스케줄 실행 안에서 수집→벡터 적재→게시 후보 선별→LLM 초안→게시까지 처리한다. 수집 건수(`displayCount`, topic당 최대 100)와 게시 건수(`dailyCap`, 기본 3)는 별개다. 동일 수집 결과를 적재와 게시 후보에 함께 사용하되, 광고성 기사는 적재에서만 제외하고 게시 후보에는 남겨 `ADVERTISING` skip으로 보고한다. 초안을 저장해 별도 시각에 발행하는 예약 대기열은 없다.
+정규화 URL마다 `NEWS_ARTICLE`(게시)과 `NEWS_EMBEDDING`(벡터 적재)을 같은 DB 트랜잭션에 저장한다. 두 작업은 원본 기사 snapshot을 보관하고 URL 해시 기반 고유 키로 재수집을 차단한다. 출시 여부·광고 표현·키워드별 일일 한도로 자동 수집 기사를 제외하지 않는다. 새 기사는 모두 순차 처리하며, LLM 오류·잘못된 분류는 실패 상태로 보관 후 재시도한다. 같은 기사 URL의 내용이 바뀌어도 최초 snapshot을 유지하며 수정 기사 갱신은 지원하지 않는다.
 
-데일리는 **전날 00:00 이상, 당일 00:00 미만에 작성된 `PRODUCT_LAUNCH_NEWS` 게시글**의 제목·요약을 분야별로 종합해 `DAILY_DIGEST`로 게시한다. 기사 원문의 발행일이나 수집 원문 전체를 기준으로 하지 않는다. 수집 완료와 별개로 06:00에 실행하며, Naver·벡터 검색을 다시 호출하지 않는다. 대상 글이 없는 분야와 이미 데일리가 게시된 분야는 건너뛴다. 메일 발송은 향후 계획이다.
+LLM은 주 기사만으로 `title`, `content`, `summary`, `tags`, `boardCategory` JSON을 만든다. 기존 분야에 해당하지 않으면 `GENERAL`을 명시한다. 알 수 없는 카테고리나 잘못된 JSON은 게시하지 않는다. 게시 종류는 `NEWS`, 출처는 `SYSTEM_BATCH`다. 글·출처 링크·작업 진행 기록은 함께 커밋한다. 벡터 적재 실패는 별도 재시도하여 게시를 막지 않는다. 게시글 생성에서는 RAG 검색을 하지 않는다.
 
-게시 흐름은 적재 실패 시 중단한다. 적재 후 RAG 검색이나 LLM 생성이 실패하면 해당 기사는 `AI_GENERATION_FAILED`로 건너뛰고 게시 완료 기록을 남기지 않는다. 같은 요청의 재실행은 원본 자료를 재적재할 수 있지만, 이미 게시한 URL은 중복 gate에서 제외한다. 정상 검색 결과가 비어 있으면 주 기사 정보로만 초안을 작성한다.
+기존 수동 출시뉴스 endpoint는 요청의 키워드·주제·카테고리·일일 한도 및 출시뉴스 선별 정책을 유지하며 `PRODUCT_LAUNCH_NEWS`로 게시한다.
 
-Naver News source가 비활성이면 두 news endpoint 호출은 현재 `500 INTERNAL_SERVER_ERROR`다. `enabled=true`인데 credential이 없으면 endpoint 호출 전 애플리케이션 설정 검증 단계에서 시작이 실패한다.
+데일리는 **전날 00:00 이상, 당일 00:00 미만에 작성된 `NEWS`와 `PRODUCT_LAUNCH_NEWS` 게시글**의 제목·요약을 분야별로 종합해 `DAILY_DIGEST`로 게시한다. 기사 원문의 발행일이나 수집 원문 전체를 기준으로 하지 않는다. 수집 완료와 별개로 06:00에 작업을 등록하며, Naver·벡터 검색을 다시 호출하지 않는다. 과거 비교 RAG는 아직 포함하지 않는다. 대상 글이 없는 분야와 이미 데일리가 게시된 분야는 건너뛴다.
+
+Naver News source가 비활성이면 출시 뉴스 작업이 등록된 뒤 실패할 수 있다. `enabled=true`인데 credential이 없으면 애플리케이션 설정 검증 단계에서 시작이 실패한다.
 
 ### 응답 DTO
 
@@ -305,6 +315,7 @@ Naver News source가 비활성이면 두 news endpoint 호출은 현재 `500 INT
 | --- | --- |
 | `DocumentIngestResult` | `documentCount`, `chunkCount` |
 | `ProductNewsIngestResult` | `keyword`, `queries`, `newsCount`, `chunkCount` |
+| `NewsJobView` | `jobId`, `statusUrl`, `type`, `status`, `createdPostIds`, `result`, `errorCode`, `createdAt`, `startedAt`, `finishedAt`, `nextAttemptAt` |
 | `LaunchNewsPublishResult` | `keyword`, `publishedCount`, `skippedCount`, `createdPostIds`, `skips` |
 | `LaunchNewsSkip` | `url`, `reason` |
 | `DailyDigestPublishResult` | `newsDate`, `publishedCount`, `skippedCount`, `createdPostIds`, `skips`(분야 → `DailyDigestSkipReason`) |
@@ -313,7 +324,7 @@ Naver News source가 비활성이면 두 news endpoint 호출은 현재 `500 INT
 
 | Enum | 값 |
 | --- | --- |
-| `PostCategory` | `GENERAL`, `DAILY_DIGEST`(분야별 데일리 뉴스 브리핑, system이 게시), `PRODUCT_LAUNCH_NEWS` |
+| `PostCategory` | `GENERAL`, `NEWS`(자동 수집 일반 뉴스), `DAILY_DIGEST`(분야별 데일리 뉴스 브리핑), `PRODUCT_LAUNCH_NEWS`(기존 수동 출시뉴스) |
 | `BoardCategory` | `GENERAL`, `DIGITAL`, `APPLIANCE`, `LIVING`, `HEALTH`, `BEAUTY`, `SPORTS` |
 | `PostPublishOrigin` | `USER`, `SYSTEM_BATCH`, `ADMIN_BACKFILL` |
 | `PostReferenceProvider` | `NAVER_NEWS` |

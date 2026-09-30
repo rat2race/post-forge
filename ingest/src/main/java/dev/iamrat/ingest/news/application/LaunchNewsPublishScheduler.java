@@ -1,45 +1,58 @@
 package dev.iamrat.ingest.news.application;
 
-import dev.iamrat.core.board.post.PostPublishOrigin;
-import dev.iamrat.ingest.news.domain.TrackedKeyword;
-import dev.iamrat.ingest.news.infrastructure.persistence.TrackedKeywordRepository;
+import dev.iamrat.core.board.post.BoardCategory;
+import dev.iamrat.source.news.application.NewsSourceClient;
+import dev.iamrat.source.news.application.NewsSourceQuery;
+import java.time.Clock;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 @ConditionalOnProperty(
     name = {"ingest.news.launch.scheduler.enabled", "source.naver-news.enabled"},
     havingValue = "true"
 )
 public class LaunchNewsPublishScheduler {
+    private final NewsSourceClient source;
+    private final NewsJobService jobs;
+    private final Clock clock;
+    private final List<String> queries;
+    private final int displayCount;
 
-    private final TrackedKeywordRepository trackedKeywordRepository;
-    private final PublishLaunchNewsUseCase publishLaunchNewsUseCase;
-
-    @Scheduled(cron = "${ingest.news.launch.cron:0 */10 * * * *}", zone = "Asia/Seoul")
-    public void publishTrackedLaunchNews() {
-        trackedKeywordRepository.findByEnabledTrue()
-            .forEach(this::publishLaunchNews);
+    public LaunchNewsPublishScheduler(NewsSourceClient source, NewsJobService jobs, Clock clock,
+                                     @Value("${ingest.news.launch.queries:기술,생활}") List<String> queries,
+                                     @Value("${ingest.news.launch.display-count:5}") int displayCount) {
+        this.source = source;
+        this.jobs = jobs;
+        this.clock = clock;
+        this.queries = queries.stream().map(String::trim).filter(query -> !query.isEmpty()).distinct().toList();
+        if (this.queries.isEmpty() || displayCount < 1 || displayCount > 100) {
+            throw new IllegalArgumentException("뉴스 검색어와 1~100 범위의 수집 건수가 필요합니다");
+        }
+        this.displayCount = displayCount;
     }
 
-    private void publishLaunchNews(TrackedKeyword trackedKeyword) {
-        try {
-            publishLaunchNewsUseCase.publish(new LaunchNewsPublishCommand(
-                trackedKeyword.getKeyword(),
-                trackedKeyword.getDisplayCount(),
-                null,
-                List.of(),
-                trackedKeyword.getCategory(),
-                PostPublishOrigin.SYSTEM_BATCH
-            ));
-        } catch (RuntimeException exception) {
-            log.warn("출시 뉴스 게시 실패. keyword={}", trackedKeyword.getKeyword(), exception);
+    @Scheduled(cron = "${ingest.news.launch.cron:0 */10 * * * *}", zone = "Asia/Seoul")
+    public void collectNews() {
+        for (String query : queries) {
+            try {
+                var items = source.search(new NewsSourceQuery(query, displayCount, "date"));
+                for (var item : items) {
+                    try {
+                        jobs.submitArticle(LaunchNewsCandidate.from(query, item, BoardCategory.GENERAL, clock));
+                    } catch (RuntimeException exception) {
+                        log.warn("뉴스 기사 저장 실패. query={}, link={}", query, item.link(), exception);
+                    }
+                }
+                log.info("뉴스 수집 처리 완료. query={}, received={}", query, items.size());
+            } catch (RuntimeException exception) {
+                log.warn("뉴스 검색 실패. query={}", query, exception);
+            }
         }
     }
 }

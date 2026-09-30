@@ -9,13 +9,14 @@ import dev.iamrat.core.board.post.DailyDigestSourceReader;
 import dev.iamrat.core.board.post.PostCategory;
 import dev.iamrat.core.board.post.PostPublishOrigin;
 import dev.iamrat.core.board.post.PostWriteCommand;
-import dev.iamrat.core.board.post.PostWriter;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -28,9 +29,13 @@ public class PublishDailyDigestUseCase {
 
     private final DailyDigestSourceReader sourceReader;
     private final DailyDigestDraftGenerator draftGenerator;
-    private final PostWriter postWriter;
+    private final DailyDigestPostRecorder postRecorder;
 
     public DailyDigestPublishResult publish(LocalDate newsDate) {
+        return publish(newsDate, ignored -> {});
+    }
+
+    public DailyDigestPublishResult publish(LocalDate newsDate, Consumer<Long> onPostCreated) {
         List<Long> createdPostIds = new ArrayList<>();
         Map<BoardCategory, DailyDigestSkipReason> skips = new LinkedHashMap<>();
 
@@ -54,17 +59,21 @@ public class PublishDailyDigestUseCase {
                 continue;
             }
 
-            createdPostIds.add(postWriter.write(new PostWriteCommand(
-                title,
-                draft.content(),
-                abbreviate(draft.content().replaceAll("\\s+", " "), SUMMARY_MAX_LENGTH),
-                draft.tags(),
-                SYSTEM_ACCOUNT_ID,
-                SYSTEM_NICKNAME,
-                PostCategory.DAILY_DIGEST,
-                category,
-                PostPublishOrigin.SYSTEM_BATCH
-            )));
+            try {
+                createdPostIds.add(postRecorder.record(new PostWriteCommand(
+                    title,
+                    draft.content(),
+                    abbreviate(draft.content().replaceAll("\\s+", " "), SUMMARY_MAX_LENGTH),
+                    draft.tags(),
+                    SYSTEM_ACCOUNT_ID,
+                    SYSTEM_NICKNAME,
+                    PostCategory.DAILY_DIGEST,
+                    category,
+                    PostPublishOrigin.SYSTEM_BATCH
+                ), onPostCreated));
+            } catch (DataIntegrityViolationException ignored) {
+                skips.put(category, DailyDigestSkipReason.ALREADY_PUBLISHED);
+            }
         }
 
         return new DailyDigestPublishResult(newsDate, createdPostIds, skips);

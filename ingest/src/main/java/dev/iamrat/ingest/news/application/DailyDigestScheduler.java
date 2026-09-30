@@ -12,11 +12,11 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "ingest.news.digest.scheduler.enabled", havingValue = "true")
 public class DailyDigestScheduler {
 
-    private final PublishDailyDigestUseCase publishDailyDigestUseCase;
+    private final NewsJobService newsJobService;
     private final Clock clock;
 
     @Scheduled(cron = "${ingest.news.digest.cron:0 0 6 * * *}", zone = "Asia/Seoul")
     public void publishDailyDigest() {
-        publishDailyDigestUseCase.publish(LocalDate.now(clock).minusDays(1));
+        newsJobService.submitDigest(LocalDate.now(clock).minusDays(1), 0L, null);
     }
 }

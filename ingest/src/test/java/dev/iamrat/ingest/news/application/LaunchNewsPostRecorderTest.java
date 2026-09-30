@@ -1,6 +1,7 @@
 package dev.iamrat.ingest.news.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -20,6 +21,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 class LaunchNewsPostRecorderTest {
@@ -63,6 +66,7 @@ class LaunchNewsPostRecorderTest {
         assertThat(postCommand.getValue().accountId()).isEqualTo(0L);
         assertThat(postCommand.getValue().nickname()).isEqualTo("PostForge News Bot");
         assertThat(postCommand.getValue().category()).isEqualTo(PostCategory.PRODUCT_LAUNCH_NEWS);
+        assertThat(postCommand.getValue().boardCategory()).isEqualTo(BoardCategory.APPLIANCE);
         assertThat(postCommand.getValue().publishOrigin()).isEqualTo(PostPublishOrigin.SYSTEM_BATCH);
 
         ArgumentCaptor<PostReferenceLinkCommand> referenceCommand =
@@ -79,6 +83,19 @@ class LaunchNewsPostRecorderTest {
     }
 
     @Test
+    @DisplayName("자동 수집 뉴스는 생성된 분야와 NEWS 카테고리로 저장한다")
+    void recordNewsUsesDraftBoardCategory() {
+        given(postWriter.write(any(PostWriteCommand.class))).willReturn(42L);
+
+        recorder.recordNews(newsDraft(), candidate(), PostPublishOrigin.SYSTEM_BATCH, ignored -> {});
+
+        ArgumentCaptor<PostWriteCommand> postCommand = ArgumentCaptor.forClass(PostWriteCommand.class);
+        verify(postWriter).write(postCommand.capture());
+        assertThat(postCommand.getValue().category()).isEqualTo(PostCategory.NEWS);
+        assertThat(postCommand.getValue().boardCategory()).isEqualTo(BoardCategory.DIGITAL);
+    }
+
+    @Test
     @DisplayName("원본 발행 시간이 없으면 처리 시간을 참조 링크에 저장한다")
     void storesProcessingTimeWhenPublishedAtIsMissing() {
         given(postWriter.write(any(PostWriteCommand.class))).willReturn(42L);
@@ -92,8 +109,35 @@ class LaunchNewsPostRecorderTest {
             .isEqualTo(LocalDateTime.of(2026, 6, 21, 9, 0));
     }
 
+    @Test
+    void callbackRunsAfterReferenceAndItsFailureIsNotTreatedAsDuplicate() {
+        AtomicBoolean referenceWritten = new AtomicBoolean();
+        given(postWriter.write(any(PostWriteCommand.class))).willReturn(42L);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            referenceWritten.set(true);
+            return null;
+        }).when(referenceLinkWriter).write(any(PostReferenceLinkCommand.class));
+
+        assertThatThrownBy(() -> recorder.record(draft(), candidate(), PostPublishOrigin.SYSTEM_BATCH, postId -> {
+            assertThat(postId).isEqualTo(42L);
+            assertThat(referenceWritten).isTrue();
+            throw new DataIntegrityViolationException("job update failed");
+        })).isInstanceOf(IllegalStateException.class)
+            .hasCauseInstanceOf(DataIntegrityViolationException.class);
+    }
+
     private LaunchNewsPostDraft draft() {
         return new LaunchNewsPostDraft("갤럭시북 신제품 출시", "본문", "요약", List.of("갤럭시북", "launch-news"));
+    }
+
+    private LaunchNewsPostDraft newsDraft() {
+        return new LaunchNewsPostDraft(
+            "갤럭시북 신제품 출시",
+            "본문",
+            "요약",
+            List.of("갤럭시북", "launch-news"),
+            BoardCategory.DIGITAL
+        );
     }
 
     private LaunchNewsCandidate candidate() {
@@ -104,7 +148,7 @@ class LaunchNewsPostRecorderTest {
             "https://n.news.naver.com/article/001/1?utm=1",
             "n.news.naver.com",
             LocalDateTime.of(2026, 6, 21, 10, 0),
-            BoardCategory.GENERAL
+            BoardCategory.APPLIANCE
         );
     }
 

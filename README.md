@@ -18,9 +18,9 @@ PostForge는 외부 뉴스를 수집하고 분야별로 선별한 뒤, LLM으로
 | AI / RAG | Spring AI, OpenAI-compatible LLM, PgVector 문서 검색, 수집 자료에 대한 RAG 채팅 |
 | 운영 기반 | Flyway baseline, Docker layered jar, 구조화 로그, Prometheus/Grafana |
 
-현재 수집·게시 정책은 신제품 출시뉴스를 대상으로 하며, 뉴스 글은 `PRODUCT_LAUNCH_NEWS`, 데일리 글은 `DAILY_DIGEST`로 저장합니다.
-분야는 수집 설정에서 결정하고 LLM은 초안을 작성합니다. 스케줄 실행 안에서 수집부터 게시까지 처리하며, 초안을 별도 예약 대기열에 저장하지는 않습니다.
-뉴스 자동 게시는 기본 매시 30분, 데일리는 매일 06:00이고 두 스케줄러는 기본 비활성입니다.
+자동 수집은 기본 검색어 `기술,생활`을 각각 5건씩 최신순 조회하고, 같은 URL을 제외한 모든 기사를 작업 큐에 저장합니다.
+기사별 LLM 응답의 `boardCategory`로 분야를 정해 `NEWS` 게시글로 발행합니다. 기존 수동 출시뉴스 API는 `PRODUCT_LAUNCH_NEWS`로 유지합니다.
+뉴스 수집은 10분마다, 데일리는 매일 06:00이고 두 스케줄러는 기본 비활성입니다. `tracked_keywords` 등록은 자동 수집에 필요하지 않습니다.
 활성화 조건과 환경변수는 [자동 게시 스케줄](./docs/api/README.md#자동-게시-스케줄), 처리 과정은 [뉴스 처리 흐름](./docs/architecture/flows.md#ingest)을 봅니다.
 
 ## Architecture
@@ -156,3 +156,36 @@ GitHub push
 
 No license file is currently included. Reuse and distribution are controlled by the repository owner.
 
+## 비동기 뉴스 발행
+
+수동 뉴스 발행과 데일리 요약은 작업을 DB에 저장한 뒤 `202 Accepted`, `jobId`, `statusUrl`을 반환합니다.
+`GET /api/admin/news/jobs/{jobId}`에서 상태, 생성된 게시글 ID, 처리 결과와 건너뛴 사유를 확인합니다.
+수동 요청에는 `Idempotency-Key`를 지정할 수 있습니다. 같은 계정·작업 종류·키·입력은 기존 작업을 반환하고,
+같은 키로 입력을 바꾸면 409입니다. 새 작업을 의도하면 새 키를 사용하거나 헤더를 생략합니다.
+
+작업은 `QUEUED → RUNNING → COMPLETED / COMPLETED_WITH_ERRORS / FAILED`로 진행합니다. `COMPLETED`는 처리 종료이며,
+실제 발행 건수는 `result.publishedCount`로 확인합니다. 재시작 시 대기 작업은 유지하고 실행 중이던 작업은
+`INTERRUPTED`로 표시합니다. 이미 커밋된 게시글 ID는 작업에 남습니다. 수동 출시뉴스·데일리 작업은 자동 재실행하지 않으며,
+자동 수집의 `NEWS_ARTICLE`·`NEWS_EMBEDDING` 작업은 실패·중단 후 10분 뒤부터 재시도합니다.
+
+발행 작업에서 AI 생성 실패가 있으면 게시글이 일부 생성된 경우 `COMPLETED_WITH_ERRORS`, 한 건도 생성되지 않은 경우 `FAILED`로 표시합니다. 두 경우 모두 `result`의 건너뛴 사유를 확인할 수 있습니다.
+
+현재 워커는 **배포 전체에서 한 인스턴스만 활성화**하는 구조입니다. 앱 복제본을 추가할 때는 나머지에
+`NEWS_JOB_WORKER_ENABLED=false`를 설정해야 합니다. 여러 워커를 동시에 운영하려면 선점·임대 갱신·복구 설계를 먼저 확장해야 합니다.
+워커는 별도 스레드에서 처리하므로 스케줄러의 작업 등록을 막지 않습니다.
+
+일반 채팅의 대기시간은 기존 60초입니다. 발행용 LLM은 별도 클라이언트로 기본 210초를 기다립니다. 호출 내부 재시도는 없지만, 자동 수집 기사의 게시·임베딩 작업은 실패 시 10분 뒤 큐에서 재시도합니다.
+필요할 때만 `LLM_PUBLISHING_READ_TIMEOUT`으로 조정하며 게이트웨이 제한 시간(현재 180초)보다 여유 있게 설정합니다.
+비동기화는 수동 발행·요약의 HTTP 대기를 분리하는 변경이며, 일반 사용자 채팅은 여전히 동기 방식입니다.
+
+배포 전 V0003~V0006을 순서대로 적용해야 합니다. V0005는 `NEWS` 게시글 종류를 허용하고, V0006은 기사별 게시·임베딩 작업과 재시도 시각을 추가합니다.
+Flyway가 비활성인 기존 운영 DB에서는 자동 적용되지 않습니다. 특히 과거 V0002에는 벡터 삭제가 있으므로,
+기존 DB의 스키마와 Flyway 이력을 확인하지 않고 전체 마이그레이션을 재실행하면 안 됩니다.
+V0004 적용 전 동일 분야·제목의 DAILY_DIGEST 중복 데이터가 있으면 배포를 멈추고 정리 방침을 결정합니다.
+
+관리자 권한은 기존 ADMIN이 `PUT /api/admin/accounts/{accountId}/roles/admin`으로 다른 활성 계정에 부여할 수 있습니다.
+최초 ADMIN은 기존 방식으로 지정해야 하며, 승격된 계정은 다시 로그인하거나 토큰을 재발급받아야 합니다.
+
+자동 수집량은 `INGEST_NEWS_COLLECTION_QUERIES`(쉼표 구분)와 `INGEST_NEWS_COLLECTION_DISPLAY_COUNT`(검색어당 1~100건, 기본 5)로 조절합니다.
+이는 검색 결과 일부를 주기적으로 확인하는 방식이며 네이버 전체 뉴스 수집을 보장하지 않습니다. 기존 클라이언트의 뉴스 목록 필터에는 `NEWS`를 포함해야 합니다.
+기사 원문 snapshot과 URL 중복 키는 `news_publish_jobs.payload/request_key`에 남습니다. 작업 행을 삭제하면 재수집 방지가 사라지므로 단순 완료 작업 정리 대상으로 취급하지 않습니다.

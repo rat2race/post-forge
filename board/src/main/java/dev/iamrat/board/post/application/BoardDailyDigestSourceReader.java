@@ -7,6 +7,7 @@ import dev.iamrat.core.board.post.PostCategory;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,13 +22,14 @@ public class BoardDailyDigestSourceReader implements DailyDigestSourceReader {
     @Override
     public List<DailyDigestSourceItem> findLaunchNews(BoardCategory category, LocalDate newsDate) {
         LocalDateTime startOfDay = newsDate.atStartOfDay();
-        return postStore.findByCategoryAndBoardCategoryInRange(
-                PostCategory.PRODUCT_LAUNCH_NEWS,
-                category,
-                startOfDay,
-                startOfDay.plusDays(1)
+        return Stream.concat(
+                postStore.findByCategoryAndBoardCategoryInRange(
+                    PostCategory.NEWS, category, startOfDay, startOfDay.plusDays(1)
+                ).stream(),
+                postStore.findByCategoryAndBoardCategoryInRange(
+                    PostCategory.PRODUCT_LAUNCH_NEWS, category, startOfDay, startOfDay.plusDays(1)
+                ).stream()
             )
-            .stream()
             .map(post -> new DailyDigestSourceItem(post.getTitle(), post.getSummary()))
             .toList();
     }

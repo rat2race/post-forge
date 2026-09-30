@@ -46,9 +46,11 @@ class BoardDailyDigestSourceReaderTest {
     }
 
     @Test
-    @DisplayName("해당 날짜와 분야의 출시 뉴스만 반환한다")
-    void findLaunchNews_returnsOnlyLaunchNewsOfDateAndCategory() {
-        Long matched = savePost("갤럭시북 출시", "요약", PostCategory.PRODUCT_LAUNCH_NEWS, BoardCategory.DIGITAL,
+    @DisplayName("해당 날짜와 분야의 자동 뉴스와 기존 출시 뉴스만 반환한다")
+    void findLaunchNews_returnsNewsAndLegacyLaunchNewsOfDateAndCategory() {
+        Long matched = savePost("자동 수집 뉴스", "자동 요약", PostCategory.NEWS, BoardCategory.DIGITAL,
+            NEWS_DATE.atTime(8, 0));
+        savePost("갤럭시북 출시", "출시 요약", PostCategory.PRODUCT_LAUNCH_NEWS, BoardCategory.DIGITAL,
             NEWS_DATE.atTime(9, 0));
         savePost("전날 뉴스", "요약", PostCategory.PRODUCT_LAUNCH_NEWS, BoardCategory.DIGITAL,
             NEWS_DATE.minusDays(1).atTime(23, 59));
@@ -58,10 +60,15 @@ class BoardDailyDigestSourceReaderTest {
             NEWS_DATE.atTime(9, 0));
         savePost("일반 게시글", "요약", PostCategory.GENERAL, BoardCategory.DIGITAL,
             NEWS_DATE.atTime(9, 0));
+        savePost("데일리 브리핑", "요약", PostCategory.DAILY_DIGEST, BoardCategory.DIGITAL,
+            NEWS_DATE.atTime(10, 0));
 
         List<DailyDigestSourceItem> items = reader.findLaunchNews(BoardCategory.DIGITAL, NEWS_DATE);
 
-        assertThat(items).containsExactly(new DailyDigestSourceItem("갤럭시북 출시", "요약"));
+        assertThat(items).containsExactlyInAnyOrder(
+            new DailyDigestSourceItem("자동 수집 뉴스", "자동 요약"),
+            new DailyDigestSourceItem("갤럭시북 출시", "출시 요약")
+        );
         assertThat(matched).isNotNull();
     }
 

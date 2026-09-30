@@ -16,16 +16,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class DailyDigestSchedulerTest {
 
     @Mock
-    private PublishDailyDigestUseCase publishDailyDigestUseCase;
+    private NewsJobService newsJobService;
 
     @Test
     @DisplayName("어제 뉴스 날짜로 데일리 브리핑 게시를 호출한다")
     void publishesYesterdayDigest() {
         Clock clock = Clock.fixed(Instant.parse("2026-08-21T06:00:00Z"), ZoneId.of("Asia/Seoul"));
-        DailyDigestScheduler scheduler = new DailyDigestScheduler(publishDailyDigestUseCase, clock);
+        DailyDigestScheduler scheduler = new DailyDigestScheduler(newsJobService, clock);
 
         scheduler.publishDailyDigest();
 
-        verify(publishDailyDigestUseCase).publish(LocalDate.of(2026, 8, 20));
+        verify(newsJobService).submitDigest(LocalDate.of(2026, 8, 20), 0L, null);
     }
 }

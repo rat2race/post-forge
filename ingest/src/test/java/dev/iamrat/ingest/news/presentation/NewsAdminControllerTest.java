@@ -2,31 +2,33 @@ package dev.iamrat.ingest.news.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.iamrat.core.board.post.BoardCategory;
 import dev.iamrat.core.board.post.PostPublishOrigin;
+import dev.iamrat.core.account.UserPrincipal;
 import dev.iamrat.ingest.news.application.IngestProductNewsUseCase;
 import dev.iamrat.ingest.news.application.LaunchNewsPublishCommand;
-import dev.iamrat.ingest.news.application.LaunchNewsPublishResult;
-import dev.iamrat.ingest.news.application.LaunchNewsSkip;
-import dev.iamrat.ingest.news.application.LaunchNewsSkipReason;
-import dev.iamrat.ingest.news.application.DailyDigestPublishResult;
-import dev.iamrat.ingest.news.application.DailyDigestSkipReason;
+import dev.iamrat.ingest.news.application.NewsJobService;
+import dev.iamrat.ingest.news.application.NewsJobView;
+import dev.iamrat.ingest.news.domain.NewsPublishJob;
 import dev.iamrat.ingest.news.application.ProductNewsIngestResult;
-import dev.iamrat.ingest.news.application.PublishDailyDigestUseCase;
-import dev.iamrat.ingest.news.application.PublishLaunchNewsUseCase;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -34,10 +36,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(NewsAdminController.class)
+@WebMvcTest({NewsAdminController.class, NewsJobController.class})
 @AutoConfigureMockMvc(addFilters = false)
 class NewsAdminControllerTest {
 
@@ -51,24 +55,36 @@ class NewsAdminControllerTest {
     private IngestProductNewsUseCase ingestProductNewsUseCase;
 
     @MockitoBean
-    private PublishLaunchNewsUseCase publishLaunchNewsUseCase;
-
-    @MockitoBean
-    private PublishDailyDigestUseCase publishDailyDigestUseCase;
+    private NewsJobService newsJobService;
 
     @MockitoBean
     private Clock clock;
 
+    private static final UUID JOB_ID = UUID.fromString("00000000-0000-0000-0000-000000000042");
+
+    @BeforeEach
+    void authenticateAdmin() {
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken((UserPrincipal) () -> 1L, null));
+    }
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private NewsJobView queuedJob() {
+        return new NewsJobView(JOB_ID, NewsPublishJob.Type.LAUNCH_NEWS, NewsPublishJob.Status.QUEUED,
+            List.of(), null, null, Instant.EPOCH, null, null, null);
+    }
+
     @Test
-    @DisplayName("관리자 출시 뉴스 수동 게시 엔드포인트는 backfill origin으로 서비스를 호출한다")
+    @DisplayName("관리자 출시 뉴스 수동 게시 엔드포인트는 작업을 접수한다")
     void publishLaunchNewsManual_callsUseCaseWithBackfillOrigin() throws Exception {
-        given(publishLaunchNewsUseCase.publish(any())).willReturn(new LaunchNewsPublishResult(
-            "갤럭시북",
-            List.of(42L),
-            List.of(new LaunchNewsSkip("https://news.example/duplicate", LaunchNewsSkipReason.DUPLICATE_ARTICLE))
-        ));
+        given(newsJobService.submitLaunch(any(), eq(1L), eq("request-1"))).willReturn(queuedJob());
 
         mockMvc.perform(post("/api/admin/launch-news/manual")
+                .header("Idempotency-Key", "request-1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new LaunchNewsPublishRequest(
                     "갤럭시북",
@@ -77,26 +93,19 @@ class NewsAdminControllerTest {
                     List.of("출시"),
                     null
                 ))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.keyword").value("갤럭시북"))
-            .andExpect(jsonPath("$.publishedCount").value(1))
-            .andExpect(jsonPath("$.skippedCount").value(1))
-            .andExpect(jsonPath("$.createdPostIds[0]").value(42L))
-            .andExpect(jsonPath("$.skips[0].reason").value("DUPLICATE_ARTICLE"));
+            .andExpect(status().isAccepted())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("Location", "/api/admin/news/jobs/" + JOB_ID));
 
         ArgumentCaptor<LaunchNewsPublishCommand> captor = ArgumentCaptor.forClass(LaunchNewsPublishCommand.class);
-        verify(publishLaunchNewsUseCase).publish(captor.capture());
+        verify(newsJobService).submitLaunch(captor.capture(), eq(1L), eq("request-1"));
         assertThat(captor.getValue().publishOrigin()).isEqualTo(PostPublishOrigin.ADMIN_BACKFILL);
     }
 
     @Test
     @DisplayName("관리자 출시 뉴스 수동 게시 요청의 분야 카테고리가 커맨드에 실린다")
     void publishLaunchNewsManual_carriesCategoryIntoCommand() throws Exception {
-        given(publishLaunchNewsUseCase.publish(any())).willReturn(new LaunchNewsPublishResult(
-            "갤럭시북",
-            List.of(42L),
-            List.of()
-        ));
+        given(newsJobService.submitLaunch(any(), eq(1L), isNull())).willReturn(queuedJob());
 
         mockMvc.perform(post("/api/admin/launch-news/manual")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -107,10 +116,10 @@ class NewsAdminControllerTest {
                     List.of("출시"),
                     BoardCategory.DIGITAL
                 ))))
-            .andExpect(status().isOk());
+            .andExpect(status().isAccepted());
 
         ArgumentCaptor<LaunchNewsPublishCommand> captor = ArgumentCaptor.forClass(LaunchNewsPublishCommand.class);
-        verify(publishLaunchNewsUseCase).publish(captor.capture());
+        verify(newsJobService).submitLaunch(captor.capture(), eq(1L), isNull());
         assertThat(captor.getValue().category()).isEqualTo(BoardCategory.DIGITAL);
     }
 
@@ -166,25 +175,17 @@ class NewsAdminControllerTest {
     }
 
     @Test
-    @DisplayName("관리자 데일리 브리핑 수동 게시 요청의 날짜가 유스케이스에 도달한다")
+    @DisplayName("관리자 데일리 브리핑 수동 게시 요청의 날짜가 작업에 도달한다")
     void publishDailyDigestManual_reachesUseCaseWithRequestedDate() throws Exception {
-        given(publishDailyDigestUseCase.publish(LocalDate.of(2026, 8, 19))).willReturn(new DailyDigestPublishResult(
-            LocalDate.of(2026, 8, 19),
-            List.of(42L),
-            Map.of(BoardCategory.SPORTS, DailyDigestSkipReason.NO_SOURCE)
-        ));
+        given(newsJobService.submitDigest(eq(LocalDate.of(2026, 8, 19)), eq(1L), isNull()))
+            .willReturn(queuedJob());
 
         mockMvc.perform(post("/api/admin/news/digest")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new DailyDigestPublishRequest(LocalDate.of(2026, 8, 19)))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.newsDate").value("2026-08-19"))
-            .andExpect(jsonPath("$.publishedCount").value(1))
-            .andExpect(jsonPath("$.skippedCount").value(1))
-            .andExpect(jsonPath("$.createdPostIds[0]").value(42L))
-            .andExpect(jsonPath("$.skips.SPORTS").value("NO_SOURCE"));
+            .andExpect(status().isAccepted());
 
-        verify(publishDailyDigestUseCase).publish(LocalDate.of(2026, 8, 19));
+        verify(newsJobService).submitDigest(LocalDate.of(2026, 8, 19), 1L, null);
     }
 
     @Test
@@ -192,19 +193,15 @@ class NewsAdminControllerTest {
     void publishDailyDigestManual_defaultsToYesterday() throws Exception {
         given(clock.instant()).willReturn(Instant.parse("2026-08-21T06:00:00Z"));
         given(clock.getZone()).willReturn(ZoneId.of("Asia/Seoul"));
-        given(publishDailyDigestUseCase.publish(LocalDate.of(2026, 8, 20))).willReturn(new DailyDigestPublishResult(
-            LocalDate.of(2026, 8, 20),
-            List.of(),
-            Map.of()
-        ));
+        given(newsJobService.submitDigest(eq(LocalDate.of(2026, 8, 20)), eq(1L), isNull()))
+            .willReturn(queuedJob());
 
         mockMvc.perform(post("/api/admin/news/digest")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new DailyDigestPublishRequest(null))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.newsDate").value("2026-08-20"));
+            .andExpect(status().isAccepted());
 
-        verify(publishDailyDigestUseCase).publish(LocalDate.of(2026, 8, 20));
+        verify(newsJobService).submitDigest(LocalDate.of(2026, 8, 20), 1L, null);
     }
 
     @Test
@@ -220,5 +217,17 @@ class NewsAdminControllerTest {
                     null
                 ))))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("관리자 작업 조회는 저장된 작업 상태를 반환한다")
+    void findNewsJob_returnsPersistedStatus() throws Exception {
+        given(newsJobService.find(JOB_ID)).willReturn(queuedJob());
+
+        mockMvc.perform(get("/api/admin/news/jobs/{jobId}", JOB_ID))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.jobId").value(JOB_ID.toString()));
+
+        verify(newsJobService).find(JOB_ID);
     }
 }

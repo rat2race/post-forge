@@ -1,6 +1,7 @@
 package dev.iamrat.ingest.news.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -22,14 +23,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -47,8 +49,12 @@ class PublishDailyDigestUseCaseTest {
     @Mock
     private PostWriter postWriter;
 
-    @InjectMocks
     private PublishDailyDigestUseCase useCase;
+
+    @BeforeEach
+    void setUp() {
+        useCase = new PublishDailyDigestUseCase(sourceReader, draftGenerator, new DailyDigestPostRecorder(postWriter));
+    }
 
     @Test
     @DisplayName("출시 뉴스가 없는 분야는 NO_SOURCE로 건너뛴다")
@@ -183,6 +189,36 @@ class PublishDailyDigestUseCaseTest {
         assertThat(result.skips()).containsEntry(BoardCategory.APPLIANCE, DailyDigestSkipReason.ALREADY_PUBLISHED);
         assertThat(result.skips()).doesNotContainKey(BoardCategory.DIGITAL);
         assertThat(result.newsDate()).isEqualTo(NEWS_DATE);
+    }
+
+    @Test
+    void publish_reportsConcurrentDuplicateAndContinues() {
+        given(sourceReader.findLaunchNews(any(), any())).willReturn(List.of());
+        given(sourceReader.findLaunchNews(BoardCategory.DIGITAL, NEWS_DATE))
+            .willReturn(List.of(new DailyDigestSourceItem("갤럭시북 출시", "요약")));
+        given(draftGenerator.generate(any()))
+            .willReturn(Optional.of(new DailyDigestDraft("본문", List.of())));
+        given(postWriter.write(any())).willThrow(new DataIntegrityViolationException("duplicate digest"));
+
+        DailyDigestPublishResult result = useCase.publish(NEWS_DATE);
+
+        assertThat(result.createdPostIds()).isEmpty();
+        assertThat(result.skips()).containsEntry(BoardCategory.DIGITAL, DailyDigestSkipReason.ALREADY_PUBLISHED);
+    }
+
+    @Test
+    void publish_propagatesJobWriteFailure() {
+        given(sourceReader.findLaunchNews(any(), any())).willReturn(List.of());
+        given(sourceReader.findLaunchNews(BoardCategory.DIGITAL, NEWS_DATE))
+            .willReturn(List.of(new DailyDigestSourceItem("갤럭시북 출시", "요약")));
+        given(draftGenerator.generate(any()))
+            .willReturn(Optional.of(new DailyDigestDraft("본문", List.of())));
+        given(postWriter.write(any())).willReturn(42L);
+
+        assertThatThrownBy(() -> useCase.publish(NEWS_DATE,
+            ignored -> { throw new DataIntegrityViolationException("job update failed"); }))
+            .isInstanceOf(IllegalStateException.class)
+            .hasCauseInstanceOf(DataIntegrityViolationException.class);
     }
 
     private DailyDigestDraftCommand argThatCategory(BoardCategory category) {

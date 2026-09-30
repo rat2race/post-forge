@@ -23,6 +23,8 @@ source:
 
 ingest:
   news:
+    jobs:
+      worker-enabled: false
     launch:
       scheduler:
         enabled: false

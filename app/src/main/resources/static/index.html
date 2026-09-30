@@ -42,7 +42,7 @@ header.site{border-bottom:2px solid var(--ink);padding:1.1rem 0 .9rem;margin-bot
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.primary:hover{opacity:.9;color:var(--accent-ink)}
 .btn:focus-visible,.chip:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-nav.seg{display:flex;gap:1px;background:var(--rule);border:1px solid var(--rule);width:max-content;margin-bottom:.8rem}
+nav.seg{display:flex;flex-wrap:wrap;gap:1px;background:var(--rule);border:1px solid var(--rule);width:max-content;max-width:100%;margin-bottom:.8rem}
 .seg button{border:0;background:var(--surface);padding:.45rem 1.1rem;font-size:.88rem;color:var(--ink-2)}
 .seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
 .chips{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1.1rem}
@@ -106,7 +106,7 @@ dialog .hint{font-size:.76rem;color:var(--ink-3);margin:.2rem 0 0}
 <body>
 <div class="wrap">
   <header class="site">
-    <a href="#/" style="color:inherit"><div class="brand"><small>PostForge</small>신제품 출시 뉴스</div></a>
+    <a href="#/" style="color:inherit"><div class="brand"><small>PostForge</small>뉴스 브리핑</div></a>
     <div class="spacer"></div>
     <div class="authbox" id="authbox"></div>
   </header>
@@ -129,7 +129,8 @@ dialog .hint{font-size:.76rem;color:var(--ink-3);margin:.2rem 0 0}
 'use strict';
 /* ---------- 상태 ---------- */
 const KINDS = [
-  { key:'PRODUCT_LAUNCH_NEWS', label:'뉴스' },
+  { key:'NEWS', label:'뉴스' },
+  { key:'PRODUCT_LAUNCH_NEWS', label:'출시 뉴스' },
   { key:'DAILY_DIGEST', label:'데일리 요약' },
   { key:'GENERAL', label:'자유게시판' },
 ];
@@ -138,7 +139,7 @@ const CATS = [
   ['HEALTH','헬스'],['BEAUTY','뷰티'],['SPORTS','스포츠'],['GENERAL','일반'],
 ];
 const CATL = Object.fromEntries(CATS.map(([k,v])=>[k,v]));
-const state = { kind:'PRODUCT_LAUNCH_NEWS', cat:'', page:0, replyTo:null };
+const state = { kind:'NEWS', cat:'', page:0, replyTo:null };
 const token  = () => localStorage.getItem('pf.token');
 const meName = () => localStorage.getItem('pf.name');
 
@@ -237,6 +238,7 @@ async function viewPost(id){
       <article class="post">
         <div class="badges">
           ${p.category==='DAILY_DIGEST'?'<span class="badge digest">데일리 요약</span>':''}
+          ${p.category==='NEWS'?'<span class="badge cat">뉴스</span>':''}
           ${p.category==='PRODUCT_LAUNCH_NEWS'?'<span class="badge cat">출시 뉴스</span>':''}
           ${p.boardCategory&&p.boardCategory!=='GENERAL'?`<span class="badge cat">${CATL[p.boardCategory]||p.boardCategory}</span>`:''}
           ${p.publishOrigin==='SYSTEM_BATCH'?'<span class="badge">자동 게시</span>':''}

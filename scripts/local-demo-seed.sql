@@ -20,6 +20,13 @@ INSERT INTO posts (id,account_id,created_at,modified_at,created_by,modified_by,l
 (9006,0,now()-interval '2 hours',now()-interval '2 hours','sys','sys',2,60,'아이폰 17 에어 사전예약 시작','애플 아이폰 17 에어의 국내 사전예약이 오늘 시작됐다.','아이폰 17 에어 국내 사전예약 시작.','PRODUCT_LAUNCH_NEWS','DIGITAL','SYSTEM_BATCH','PostForge News Bot')
 ON CONFLICT (id) DO NOTHING;
 
+-- 자동 수집 일반 뉴스 화면 확인용 가상 데이터 (V0005 이상 필요)
+INSERT INTO posts (id,account_id,created_at,modified_at,created_by,modified_by,like_count,views,title,content,summary,category,board_category,publish_origin,nickname)
+VALUES (9009,0,now(),now(),'sys','sys',0,0,'지역 도서관 주말 운영 확대 — 데모',
+        '자동 수집 뉴스의 목록과 분야 분류를 확인하기 위한 가상 데모 기사입니다.',
+        '일반 분야의 자동 뉴스 표시를 확인하는 데모입니다.','NEWS','GENERAL','SYSTEM_BATCH','PostForge News Bot')
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO post_reference_links (id,post_id,provider,publish_origin,keyword,source_name,title_snapshot,canonical_url,original_url,published_at) VALUES
 (9001,9001,'NAVER_NEWS','SYSTEM_BATCH','갤럭시','etnews.com','갤럭시 Z 폴드8 전격 공개','https://demo.example/a/9001','https://demo.example/a/9001?utm=n',now()-interval '27 hours'),
 (9002,9002,'NAVER_NEWS','SYSTEM_BATCH','스탠바이미','zdnet.co.kr','LG 스탠바이미 3세대','https://demo.example/a/9002','https://demo.example/a/9002',now()-interval '26 hours'),

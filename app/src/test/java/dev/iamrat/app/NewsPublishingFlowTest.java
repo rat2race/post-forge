@@ -2,10 +2,10 @@ package dev.iamrat.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.iamrat.ai.search.application.SearchPort;
@@ -58,8 +58,8 @@ class NewsPublishingFlowTest {
     @MockitoBean private DailyDigestSourceReader digestSources;
 
     @Test
-    @DisplayName("적재한 뉴스를 검색해 게시하고 게시글만 데일리로 요약하며 재실행은 중복 게시하지 않는다")
-    void ingestsBeforeRagAndPublishesBeforeDailyDigest() {
+    @DisplayName("주 기사로 게시하고 게시글만 데일리로 요약하며 재실행은 중복 게시하지 않는다")
+    void publishesFromSourceWithoutRagAndSummarizesPublishedPosts() {
         List<SourceDocumentCommand> stored = new ArrayList<>();
         List<PostWriteCommand> written = new ArrayList<>();
         Set<String> publishedUrls = new HashSet<>();
@@ -73,11 +73,10 @@ class NewsPublishingFlowTest {
             stored.addAll(call.<List<SourceDocumentCommand>>getArgument(0));
             return new DocumentIngestResult(stored.size(), stored.size());
         });
-        when(search.searchSimilar(anyString(), anyInt())).thenAnswer(call -> {
-            assertThat(stored).isNotEmpty();
-            return stored.stream().map(SourceDocumentCommand::content).toList();
-        });
-        when(model.generate(anyString(), anyString())).thenReturn("갤럭시북 신제품 출시 소식입니다.");
+        when(model.generateForPublishing(anyString(), anyString())).thenReturn("""
+            {"title":"갤럭시북 출시", "content":"갤럭시북 신제품 출시 소식입니다.",
+             "summary":"갤럭시북 출시 소식", "tags":["갤럭시북"], "boardCategory":"DIGITAL"}
+            """, "갤럭시북 신제품 출시 소식입니다.");
         when(posts.write(any())).thenAnswer(call -> {
             written.add(call.getArgument(0));
             return (long) written.size();
@@ -104,21 +103,22 @@ class NewsPublishingFlowTest {
         publisher.publish(command);
 
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
-        verify(model).generate(anyString(), prompt.capture());
-        assertThat(prompt.getValue()).contains(stored.getFirst().content());
+        verify(model).generateForPublishing(anyString(), prompt.capture());
+        assertThat(prompt.getValue()).contains("갤럭시북 신제품 출시", "신제품에 새 프로세서가 탑재됐다.");
+        assertThat(stored).hasSize(1);
         verify(source).search(any(NewsSourceQuery.class));
         assertThat(written).extracting(PostWriteCommand::category)
             .containsExactly(PostCategory.PRODUCT_LAUNCH_NEWS);
 
         digestPublisher.publish(LocalDate.of(2026, 9, 8));
         verify(source).search(any(NewsSourceQuery.class));
-        verify(search).searchSimilar(anyString(), anyInt());
+        verifyNoInteractions(search);
         assertThat(written).extracting(PostWriteCommand::category)
             .containsExactly(PostCategory.PRODUCT_LAUNCH_NEWS, PostCategory.DAILY_DIGEST);
 
         publisher.publish(command);
         digestPublisher.publish(LocalDate.of(2026, 9, 8));
         assertThat(written).hasSize(2);
-        verify(model, times(2)).generate(anyString(), anyString());
+        verify(model, times(2)).generateForPublishing(anyString(), anyString());
     }
 }

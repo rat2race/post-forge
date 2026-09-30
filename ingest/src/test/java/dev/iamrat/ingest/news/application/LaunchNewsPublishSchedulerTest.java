@@ -2,82 +2,53 @@ package dev.iamrat.ingest.news.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.*;
 
-import dev.iamrat.core.board.post.BoardCategory;
-import dev.iamrat.core.board.post.PostPublishOrigin;
-import dev.iamrat.ingest.news.domain.TrackedKeyword;
-import dev.iamrat.ingest.news.infrastructure.persistence.TrackedKeywordRepository;
+import dev.iamrat.source.news.application.NewsSourceClient;
+import dev.iamrat.source.news.application.NewsSourceItem;
+import dev.iamrat.source.news.application.NewsSourceQuery;
+import java.time.Clock;
 import java.util.List;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
-@ExtendWith(MockitoExtension.class)
 class LaunchNewsPublishSchedulerTest {
-
-    @Mock
-    private TrackedKeywordRepository trackedKeywordRepository;
-
-    @Mock
-    private PublishLaunchNewsUseCase publishLaunchNewsUseCase;
-
-    @InjectMocks
-    private LaunchNewsPublishScheduler scheduler;
+    private final NewsSourceClient source = mock(NewsSourceClient.class);
+    private final NewsJobService jobs = mock(NewsJobService.class);
 
     @Test
-    @DisplayName("활성 추적 키워드를 시스템 배치 출시 뉴스로 게시한다")
-    void publishesActiveTrackedKeywordsAsSystemBatchLaunchNews() {
-        given(trackedKeywordRepository.findByEnabledTrue()).willReturn(List.of(
-            TrackedKeyword.builder()
-                .keyword("갤럭시북")
-                .displayCount(7)
-                .enabled(true)
-                .category(BoardCategory.DIGITAL)
-                .build()
-        ));
+    void collectsAllReturnedArticlesWithoutLaunchOrAdvertisingFilters() {
+        var scheduler = new LaunchNewsPublishScheduler(source, jobs, Clock.systemUTC(), List.of("기술"), 5);
+        when(source.search(new NewsSourceQuery("기술", 5, "date"))).thenReturn(List.of(
+            article("도시의 교통 정책", "https://example.com/1?utm_source=naver"),
+            article("지역 행사 할인 소식", "https://example.com/2")));
 
-        scheduler.publishTrackedLaunchNews();
+        scheduler.collectNews();
 
-        ArgumentCaptor<LaunchNewsPublishCommand> captor = ArgumentCaptor.forClass(LaunchNewsPublishCommand.class);
-        verify(publishLaunchNewsUseCase).publish(captor.capture());
-        assertThat(captor.getValue().keyword()).isEqualTo("갤럭시북");
-        assertThat(captor.getValue().displayCount()).isEqualTo(7);
-        assertThat(captor.getValue().category()).isEqualTo(BoardCategory.DIGITAL);
-        assertThat(captor.getValue().publishOrigin()).isEqualTo(PostPublishOrigin.SYSTEM_BATCH);
+        var saved = ArgumentCaptor.forClass(LaunchNewsCandidate.class);
+        verify(jobs, times(2)).submitArticle(saved.capture());
+        assertThat(saved.getAllValues()).extracting(LaunchNewsCandidate::canonicalUrl)
+            .containsExactly("https://example.com/1", "https://example.com/2");
+        assertThat(saved.getAllValues()).extracting(LaunchNewsCandidate::title)
+            .containsExactly("도시의 교통 정책", "지역 행사 할인 소식");
     }
 
     @Test
-    @DisplayName("키워드 하나가 실패해도 남은 키워드를 계속 게시한다")
-    void keepsPublishingRemainingKeywordsWhenOneKeywordFails() {
-        given(trackedKeywordRepository.findByEnabledTrue()).willReturn(List.of(
-            trackedKeyword("실패키워드"),
-            trackedKeyword("정상키워드")
-        ));
-        given(publishLaunchNewsUseCase.publish(any(LaunchNewsPublishCommand.class)))
-            .willThrow(new IllegalStateException("Naver 호출 실패"))
-            .willReturn(new LaunchNewsPublishResult("정상키워드", List.of(1L), List.of()));
+    void continuesAfterFailedSearchOrArticleSave() {
+        var scheduler = new LaunchNewsPublishScheduler(source, jobs, Clock.systemUTC(), List.of("기술", "생활"), 5);
+        when(source.search(new NewsSourceQuery("기술", 5, "date"))).thenThrow(new IllegalStateException("unavailable"));
+        when(source.search(new NewsSourceQuery("생활", 5, "date"))).thenReturn(List.of(
+            article("첫 기사", "https://example.com/1"), article("다음 기사", "https://example.com/2")));
+        when(jobs.submitArticle(any())).thenThrow(new IllegalStateException("database failure")).thenReturn(null);
 
-        scheduler.publishTrackedLaunchNews();
+        scheduler.collectNews();
 
-        ArgumentCaptor<LaunchNewsPublishCommand> captor = ArgumentCaptor.forClass(LaunchNewsPublishCommand.class);
-        verify(publishLaunchNewsUseCase, times(2)).publish(captor.capture());
-        assertThat(captor.getAllValues()).extracting(LaunchNewsPublishCommand::keyword)
-            .containsExactly("실패키워드", "정상키워드");
+        var saved = ArgumentCaptor.forClass(LaunchNewsCandidate.class);
+        verify(jobs, times(2)).submitArticle(saved.capture());
+        assertThat(saved.getAllValues()).extracting(LaunchNewsCandidate::title).containsExactly("첫 기사", "다음 기사");
     }
 
-    private TrackedKeyword trackedKeyword(String keyword) {
-        return TrackedKeyword.builder()
-            .keyword(keyword)
-            .displayCount(5)
-            .enabled(true)
-            .category(BoardCategory.DIGITAL)
-            .build();
+    private NewsSourceItem article(String title, String url) {
+        return new NewsSourceItem(title, "기사 설명", url, url, "Mon, 28 Sep 2026 10:00:00 +0900");
     }
 }

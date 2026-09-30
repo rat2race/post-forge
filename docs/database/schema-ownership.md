@@ -27,14 +27,15 @@
 | --- | --- | --- | --- |
 | `auth` | `accounts` | `auth/account/domain/Account.java` | 계정 identity, OAuth provider identity, account fields, optimistic lock version |
 | `auth` | `account_roles` | `Account.roles` `@CollectionTable` | account role set; `accounts` lifecycle에 종속 |
-| `board` | `posts` | `board/post/domain/Post.java` | 게시글 본문, summary/tags/category/board_category/publish_origin, 조회수, like count, 작성자 account id와 nickname snapshot; 자동 수집 뉴스는 `PRODUCT_LAUNCH_NEWS`, 전날 뉴스의 분야별 요약은 `DAILY_DIGEST`로 저장 |
+| `board` | `posts` | `board/post/domain/Post.java` | 게시글 본문, summary/tags/category/board_category/publish_origin, 조회수, like count, 작성자 account id와 nickname snapshot; 자동 수집 뉴스는 `NEWS`, 기존 수동 출시뉴스는 `PRODUCT_LAUNCH_NEWS`, 전날 뉴스의 분야별 요약은 `DAILY_DIGEST`로 저장. V0004에서 DAILY_DIGEST의 `(board_category, title)` 중복 방지 |
 | `board` | `post_tags` | `Post.tags` `@CollectionTable` | 게시글 tag collection; `posts` lifecycle에 종속 |
 | `board` | `comments` | `board/comment/domain/Comment.java` | 댓글/대댓글 tree; 작성자는 `accounts.id` 값을 `account_id` scalar로 보관 |
 | `board` | `post_like` | `board/like/domain/PostLike.java` | 게시글 좋아요 uniqueness: `(post_id, account_id)` |
 | `board` | `comment_like` | `board/like/domain/CommentLike.java` | 댓글 좋아요 uniqueness: `(comment_id, account_id)` |
 | `board` | `post_file` | `board/file/domain/PostFile.java` | S3 object metadata and post attachment relation |
 | `board` | `post_reference_links` | `board/post/domain/PostReferenceLink.java` | 자동 게시 뉴스의 출처, canonical URL 중복 기준, publish_origin snapshot, keyword 일일 한도 metadata |
-| `ingest` | `tracked_keywords` | `ingest/news/domain/TrackedKeyword.java` | 뉴스 자동 수집 대상 키워드와 display policy, 수집 분야(category, 게시글 `board_category`로 전달) |
+| `ingest` | `news_publish_jobs` | `ingest/news/domain/NewsPublishJob.java` | 비동기 뉴스·요약 입력, 상태, 멱등 키, 부분 발행 ID와 결과. 자동 수집 원문 snapshot과 URL 해시 중복 키도 보관. V0003 생성, V0006 기사별 게시/임베딩 종류 및 next_attempt_at 추가 |
+| `ingest` | `tracked_keywords` | `ingest/news/domain/TrackedKeyword.java` | 기존 추적 키워드 설정. 데이터 호환을 위해 유지하며 현재 자동 수집에서는 사용하지 않음 |
 | `ai` | `vector_store` | Spring AI PgVector mapping | RAG embeddings; 테이블과 HNSW 인덱스는 Flyway `V0000` baseline에 포함되고, `V0002`에서 embedding 차원을 1024로 바꾼다. Spring AI의 `initialize-schema: true`도 설정되어 있다. **1024는 provider 교체와 무관한 고정 계약이다** — `LLM_EMBEDDING_DIMENSIONS`가 pgvector와 임베딩 요청 양쪽에 같은 값으로 들어가므로, 로컬 `bge-m3`와 상용 `text-embedding-3-small/large` 모두 1024를 내도록 맞춰 쓴다. 차원 자체를 바꾸려면 새 migration과 전체 재적재가 필요하다 |
 
 ## Non-Relational Storage

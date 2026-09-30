@@ -8,6 +8,8 @@
 @naverApiHubApiKeyId = paste-naver-api-hub-api-key-id-here
 @naverApiHubApiKey = paste-naver-api-hub-api-key-here
 @adminAccessToken = paste-admin-access-token-here
+@targetAccountId = paste-existing-active-account-id-here
+@jobId = paste-returned-job-id-here
 @monitoringUsername = paste-configured-monitoring-username-here
 @monitoringPassword = paste-configured-monitoring-password-here
 
@@ -35,12 +37,19 @@ Authorization: Bearer {{adminAccessToken}}
   ]
 }
 
-### App manual launch-news posting: ADMIN, may create PRODUCT_LAUNCH_NEWS posts
-# Collects once, stores chunks/embeddings, then applies gates and RAG draft generation before posting.
+### Grant ADMIN to another active account: existing ADMIN only; returns 204
+# The target must log in again or reissue its access token before using ADMIN endpoints.
+PUT {{appBaseUrl}}/api/admin/accounts/{{targetAccountId}}/roles/admin
+Authorization: Bearer {{adminAccessToken}}
+
+### App manual launch-news posting: ADMIN; returns 202, jobId, statusUrl and Location
+# Change Idempotency-Key for a new run; repeating the same request and key returns the same jobId.
+# The job later collects news, stores embeddings, generates a draft and may publish PRODUCT_LAUNCH_NEWS posts.
 # Requires the vector store and LLM as well as the Naver source. displayCount and dailyCap are separate.
 POST {{appBaseUrl}}/api/admin/launch-news/manual
 Content-Type: application/json
 Authorization: Bearer {{adminAccessToken}}
+Idempotency-Key: launch-news-smoke-1
 
 {
   "keyword": "아이폰 출시",
@@ -53,17 +62,39 @@ Authorization: Bearer {{adminAccessToken}}
   ]
 }
 
+### Check a queued/running/completed/failed/interrupted publishing job
+# Copy jobId from the 202 response or Location header above. COMPLETED may still contain skips.
+# createdPostIds can contain partial progress after INTERRUPTED. Manual launch/digest jobs do not auto-retry.
+# Automatic NEWS_ARTICLE/NEWS_EMBEDDING jobs retry after nextAttemptAt (10 minutes after failure/interruption).
+GET {{appBaseUrl}}/api/admin/news/jobs/{{jobId}}
+Authorization: Bearer {{adminAccessToken}}
+
 ### App Naver source metrics: verify external_naver_fetch_* metrics
 GET {{appBaseUrl}}/actuator/prometheus
 Authorization: Basic {{monitoringUsername}} {{monitoringPassword}}
 
-### Daily digest: summarizes previously published launch-news posts, without fetching Naver again
-# Omitted newsDate uses yesterday in Asia/Seoul. This request may create DAILY_DIGEST posts.
-# Scheduled digest runs at 06:00 Asia/Seoul when enabled; this manual request runs immediately.
+### Daily digest: summarizes published NEWS and legacy PRODUCT_LAUNCH_NEWS posts, without fetching Naver again
+# Omitted newsDate uses yesterday in Asia/Seoul. Returns 202 + jobId; check the same job-status endpoint.
+# Scheduled digest enqueues at 06:00 Asia/Seoul when enabled; this manual request enqueues immediately.
 POST {{appBaseUrl}}/api/admin/news/digest
 Authorization: Bearer {{adminAccessToken}}
+Idempotency-Key: daily-digest-smoke-1
+
+### Automatic news: inspect the same default NEWS list used by the homepage
+# Enable NAVER_NEWS_ENABLED and INGEST_NEWS_LAUNCH_SCHEDULER_ENABLED, then start the application.
+# The next 10-minute tick collects the configured queries (default 기술,생활, each 5 results).
+# tracked_keywords is not used. Each new URL creates NEWS_ARTICLE and NEWS_EMBEDDING jobs.
+# In the DB, inspect: SELECT id,type,status,error_code,next_attempt_at FROM news_publish_jobs
+# WHERE type IN ('NEWS_ARTICLE','NEWS_EMBEDDING') ORDER BY created_at DESC LIMIT 20;
+# Use a returned id as jobId in the authenticated status request above.
+GET {{appBaseUrl}}/api/posts?category=NEWS&size=20
+
+### Automatic news: verify category filtering
+GET {{appBaseUrl}}/api/posts?category=NEWS&boardCategory=DIGITAL&size=20
 
 ### Offline regression checks (no real API credentials required)
 # ./gradlew check -PexcludeTags=integration
+# Automated collection -> publication -> public API -> next-day category digest -> job status:
+# ./gradlew :app:test --tests '*CollectedNewsFlowTest'
 # Explicit live check: ./gradlew :source:test -PnaverSmoke=true --tests '*NaverNewsSmokeTest'
 # Live smoke requires the explicit flag and both credentials; a skipped test is not a live API pass.
