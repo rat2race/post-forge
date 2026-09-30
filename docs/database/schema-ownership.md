@@ -33,8 +33,7 @@
 | `board` | `post_like` | `board/like/domain/PostLike.java` | 게시글 좋아요 uniqueness: `(post_id, account_id)` |
 | `board` | `comment_like` | `board/like/domain/CommentLike.java` | 댓글 좋아요 uniqueness: `(comment_id, account_id)` |
 | `board` | `post_file` | `board/file/domain/PostFile.java` | S3 object metadata and post attachment relation |
-| `board` | `post_reference_links` | `board/post/domain/PostReferenceLink.java` | 자동 게시 뉴스의 출처, canonical URL 중복 기준, publish_origin snapshot, keyword 일일 한도 metadata |
-| `ingest` | `tracked_keywords` | `ingest/news/domain/TrackedKeyword.java` | 뉴스 자동 수집 대상 키워드와 display policy, 수집 분야(category, 게시글 `board_category`로 전달) |
+| `board` | `post_reference_links` | `board/post/domain/PostReferenceLink.java` | 자동 게시 뉴스의 출처, canonical URL 중복 기준, publish_origin snapshot. `V0003`에서 `tracked_keywords`를 지운 뒤에도 기존 행은 유지 |
 | `ai` | `vector_store` | Spring AI PgVector mapping | RAG embeddings; 테이블과 HNSW 인덱스는 Flyway `V0000` baseline에 포함되고, `V0002`에서 embedding 차원을 1024로 바꾼다. Spring AI의 `initialize-schema: true`도 설정되어 있다. **1024는 provider 교체와 무관한 고정 계약이다** — `LLM_EMBEDDING_DIMENSIONS`가 pgvector와 임베딩 요청 양쪽에 같은 값으로 들어가므로, 로컬 `bge-m3`와 상용 `text-embedding-3-small/large` 모두 1024를 내도록 맞춰 쓴다. 차원 자체를 바꾸려면 새 migration과 전체 재적재가 필요하다 |
 
 ## Non-Relational Storage

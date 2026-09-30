@@ -52,6 +52,7 @@ class ModuleBoundaryTest {
                 .that().resideInAPackage(BASE + "." + module + "..")
                 .should().dependOnClassesThat().resideInAnyPackage(forbidden)
                 .as("module '%s' may only depend on %s".formatted(module, allowed))
+                .allowEmptyShould(true) // source 모듈은 수집원 교체 사이에 비어 있을 수 있다 (ADR-007)
                 .check(CLASSES);
         }
     }

@@ -106,7 +106,7 @@ modular monolith 선택 근거는 [ADR-003](../decisions/adr-003-modular-monolit
 |------|------|
 | `board` ↔ 인증 | `board`는 `auth` 구현 대신 `core`의 principal 계약만 참조한다. 상세 인증 경계는 [Authentication Architecture](./authentication.md)에 둔다. |
 | `ingest` ↔ AI | `ingest`는 `ai` 대신 `VectorStore` API와 `core`의 초안 생성 port를 사용한다. 실제 PgVector bean은 `ai`가 만든다. |
-| `ingest` ↔ 뉴스 수집 | `source`의 `NewsSourceClient` 경계를 호출하고, 결과를 문서 적재와 출시 뉴스 게시로 넘긴다. |
+| `ingest` ↔ 수집원 | `source`의 adapter 계약만 호출한다. 현재 구현은 없다([ADR-007](../decisions/adr-007-remove-naver-news-source.md)). |
 | `app` ↔ 실행 정책 | route/security/OpenAPI와 전체 runtime 조립만 담당한다. |
 
 세부 비즈니스 규칙은 [AI Cost Policy](../policy.md#ai-cost), [통합 API 명세의 Ingest](../api/README.md#ingest), [Use Case Data Policy](../policy.md)에 둔다. 이 문서에는 모듈 경계만 남긴다.

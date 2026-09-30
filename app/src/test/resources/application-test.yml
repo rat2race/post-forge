@@ -17,15 +17,8 @@ spring:
       pgvector:
         initialize-schema: false
 
-source:
-  naver-news:
-    enabled: false
-
 ingest:
   news:
-    launch:
-      scheduler:
-        enabled: false
     digest:
       scheduler:
         enabled: false

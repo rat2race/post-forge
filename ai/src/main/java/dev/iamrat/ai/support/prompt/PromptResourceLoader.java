@@ -16,7 +16,6 @@ public class PromptResourceLoader {
     private static final List<String> PROMPT_RESOURCE_PATHS = List.of(
         "prompts/chat-system.md",
         "prompts/daily-digest-system.md",
-        "prompts/launch-news-draft-system.md",
         "prompts/refusal-security.md",
         "prompts/safety-policy.md"
     );

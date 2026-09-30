@@ -2,7 +2,7 @@
 
 외부 뉴스를 수집·분류하고 LLM으로 초안을 작성해 스케줄에 맞춰 자동 게시하는 서비스. 매일 06:00(Asia/Seoul)에 전날 게시된 뉴스를 분야별로 종합한 데일리 포스트도 자동 게시한다. 메일 구독은 향후 계획이며 아직 구현되지 않았다.
 
-현재 자동 게시 대상은 신제품 출시뉴스다. 분야는 수집 키워드 또는 수동 요청에서 정하고, LLM은 본문·요약·태그 초안을 만든다. 스케줄과 활성화 조건은 [API 명세](docs/api/README.md#자동-게시-스케줄), 제품 범위와 메일 구독 계획은 [ADR-005](docs/decisions/adr-005-subscription-information-service.md)를 따른다.
+Naver 뉴스 수집원과 수집·선별·초안 흐름은 [ADR-007](docs/decisions/adr-007-remove-naver-news-source.md)에 따라 제거했다. 다음 수집원은 `source` adapter로 교체한다. 데일리는 이미 게시된 글만 읽는다. 스케줄과 활성화 조건은 [API 명세](docs/api/README.md#자동-게시-스케줄), 제품 범위와 메일 구독 계획은 [ADR-005](docs/decisions/adr-005-subscription-information-service.md)를 따른다.
 
 ## 모듈 경계
 
@@ -15,9 +15,9 @@ Gradle modular monolith. 의존성 허용 표와 새 코드 배치 기준은 [mo
 | `app` | 조립 + 실행 |
 | `auth` | 로그인, refresh token rotation |
 | `board` | 게시글·댓글·좋아요·조회수·파일 |
-| `ai` | `chat`·`search`(RAG), `draft`(뉴스·데일리 포스트 초안 생성) |
-| `ingest` | `document`(pgvector 적재), `news`(뉴스 수집·선별·스케줄 게시·데일리 종합) |
-| `source` | 외부 뉴스 source adapter (Naver API HUB News) |
+| `ai` | `chat`·`search`(RAG), `draft`(데일리 포스트 초안 생성) |
+| `ingest` | `document`(pgvector 적재), `news`(데일리 종합 스케줄 게시) |
+| `source` | 외부 수집원 adapter 자리. 현재 구현 없음 |
 
 이전 제품 기능을 제거한 배경은 [ADR-004](docs/decisions/adr-004-scope-reduction.md)에 이력으로 보존한다. 새 작업의 범위는 현재 제품 정의와 실제 코드에서 판단한다.
 
@@ -34,11 +34,11 @@ Gradle modular monolith. 의존성 허용 표와 새 코드 배치 기준은 [mo
 ### 플러그인
 
 ```bash
-claude plugin marketplace add anthropics/claude-plugins-official && claude plugin marketplace add upstash/context7 && claude plugin marketplace add obra/superpowers-marketplace && claude plugin marketplace add Egonex-AI/Understand-Anything && claude plugin marketplace add DietrichGebert/ponytail && claude plugin marketplace add Yeachan-Heo/oh-my-claudecode
+claude plugin marketplace add anthropics/claude-plugins-official && claude plugin marketplace add upstash/context7 && claude plugin marketplace add obra/superpowers-marketplace && claude plugin marketplace add Egonex-AI/Understand-Anything && claude plugin marketplace add DietrichGebert/ponytail && claude plugin marketplace add Yeachan-Heo/oh-my-claudecode && claude plugin marketplace add anthropics/claude-plugins-community
 ```
 
 ```bash
-claude plugin install learning-output-style@claude-plugins-official && claude plugin install context7@context7-marketplace && claude plugin install superpowers@superpowers-marketplace && claude plugin install understand-anything@understand-anything && claude plugin install ponytail@ponytail && claude plugin install oh-my-claudecode@omc
+claude plugin install learning-output-style@claude-plugins-official && claude plugin install context7@context7-marketplace && claude plugin install superpowers@superpowers-marketplace && claude plugin install understand-anything@understand-anything && claude plugin install ponytail@ponytail && claude plugin install oh-my-claudecode@omc && claude plugin install eli5@claude-community
 ```
 
 | 플러그인 | 마켓플레이스 repo | 역할 |
@@ -49,6 +49,7 @@ claude plugin install learning-output-style@claude-plugins-official && claude pl
 | `understand-anything` | `Egonex-AI/Understand-Anything` | 코드베이스 지식 그래프 |
 | `context7` | `upstash/context7` | 라이브러리 최신 문서 조회 |
 | `learning-output-style` | `anthropics/claude-plugins-official` | 학습형 출력 스타일 |
+| `eli5` | `anthropics/claude-plugins-community` | `/eli5 <주제>` — 그림 위주 HTML 설명서 생성 |
 
 ### 개인 스킬 (`~/.claude/skills/`)
 

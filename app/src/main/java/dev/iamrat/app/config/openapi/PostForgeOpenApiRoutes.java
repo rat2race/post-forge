@@ -16,9 +16,7 @@ final class PostForgeOpenApiRoutes {
             "/api/ai/**"
     };
     static final String[] INGEST = {
-            "/api/ingest/**",
-            "/api/admin/news-documents/**",
-            "/api/admin/launch-news/**"
+            "/api/ingest/**"
     };
     static final String[] ALL = {
             "/api/auth/**",
@@ -27,8 +25,6 @@ final class PostForgeOpenApiRoutes {
             "/api/posts/**",
             "/api/user/profile",
             "/api/user/profile/**",
-            "/api/admin/news-documents/**",
-            "/api/admin/launch-news/**",
             "/api/files/**",
             "/api/ai/**",
             "/api/ingest/**"
