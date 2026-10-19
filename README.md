@@ -55,7 +55,7 @@ LLM은 자료를 올릴 때 문제 초안을 만들 때만 부르고 채점하�
 테이블·Redis key 소유권은 [DB Schema Ownership](./docs/database/schema-ownership.md)이 정본입니다.
 관계 시각화는 [MVP ERD](./docs/database/postforge-mvp-erd.md)를 봅니다.
 
-신규 DB는 Flyway `db/migration`의 `V0000__baseline_schema.sql` baseline과 그 뒤 순번 파일(`V0001`~)로 만듭니다. 2026-09-30 이력을 리셋했고([ADR-007](./docs/decisions/adr-007-remove-naver-news-source.md)), 2026-10-02 뉴스 퇴역 끝에 학습 표를 합쳐 동결했습니다([ADR-008](./docs/decisions/adr-008-switch-to-learning-platform.md)). 2026-10-19 `V0001`·`V0002`가 단순 흐름에 없는 학습 표·열과 게시판 표를 지웠습니다([ADR-009](./docs/decisions/adr-009-simplify-learning-flow.md)).
+신규 DB는 Flyway `db/migration`의 `V0000__baseline_schema.sql` baseline과 그 뒤 순번 파일(`V0001`~)로 만듭니다. 2026-09-30 이력을 리셋했고([ADR-007](./docs/decisions/adr-007-remove-naver-news-source.md)), 2026-10-02 뉴스 퇴역 끝에 학습 표를 합쳐 동결했습니다([ADR-008](./docs/decisions/adr-008-switch-to-learning-platform.md)). 2026-10-19 `V0001`·`V0002`가 단순 흐름에 없는 학습 표·열과 게시판 표를 지웠고, `V0003`~`V0006`이 본문 text 전환과 변환 메모, 정답 용어, 풀기 상태, 업로드 기록을 더했습니다([ADR-009](./docs/decisions/adr-009-simplify-learning-flow.md)).
 옛 이력이 적용된 DB는 고쳐 쓰지 않고 DB를 지우고 다시 만듭니다. 로컬은 `docker exec postforge-db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "drop database postforge" -c "create database postforge"'` 뒤 재기동, 데모 계정은 `scripts/local-demo-seed.sql`로 다시 넣습니다.
 모든 프로필은 `ddl-auto=validate`로 entity와 schema의 일치만 검증합니다.
 

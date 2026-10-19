@@ -34,7 +34,7 @@
 
 ## 결과
 
-- 학습 표는 `study_sources`, `study_questions` 둘이 된다.
+- 학습 표는 `study_sources`, `study_questions`와 하루 상한 기록 `study_uploads` 셋이 된다.
 - 게시판 표는 이 앱의 DB에서 지운다. 그래서 기술 블로그 앱과 DB를 함께 쓰면 안 된다.
 - 나중 단계(에디터·형광펜·LLM에게 물어보기·내보내기)의 목표 화면은 10/14 와이어프레임이다. 에디터가 생기면 올린 원문은 고치지 않고, 고치는 문서를 따로 둔다.
 - 설계는 [단순 흐름 설계](../superpowers/specs/2026-10-19-study-simple-flow-design.md)에 있다.

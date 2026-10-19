@@ -2,7 +2,7 @@
 
 현재 `@RestController`, 요청·응답 DTO, `PostForgeAuthorizationRules`, 전역 예외 처리기를 기준으로 한 단일 명세다. Spring Security가 소유하는 `/oauth2/**`, `/login/oauth2/**`와 Swagger/static 경로는 제외한다.
 
-제품은 사용자가 올린 자료로 학습하는 서비스다([ADR-008](../decisions/adr-008-switch-to-learning-platform.md), [ADR-009](../decisions/adr-009-simplify-learning-flow.md)). 학습 API는 [Study](#study), 화면은 `/`다. 뉴스 수집·자동 게시·데일리 종합 API와 게시판 API는 지웠다.
+제품은 사용자가 올린 자료로 학습하는 서비스다([ADR-008](../decisions/adr-008-switch-to-learning-platform.md), [ADR-009](../decisions/adr-009-simplify-learning-flow.md)). 학습 API는 [Study](#study), 화면은 `/`, 이메일 인증 링크가 여는 화면은 `/verify-email.html`이다. 뉴스 수집·자동 게시·데일리 종합 API와 게시판 API는 지웠다.
 
 ## 공통 계약
 
@@ -10,18 +10,19 @@
 
 | 표기 | 호출 조건 |
 | --- | --- |
-| `PUBLIC` | 인증 없이 호출 가능. 일부 조회는 JWT가 있으면 개인화하며 엔드포인트 설명에 별도 표기 |
-| `USER` | access token이 필요한 사용자 영역. `ROLE_USER` 전용(`ROLE_ADMIN`만 있는 토큰은 `403 ACCESS_DENIED`)과 소유자/ADMIN 조건은 각 엔드포인트 설명에 별도 표기하고, 표기가 없으면 `ROLE_USER/ROLE_ADMIN` 공용 |
+| `PUBLIC` | 인증 없이 호출 가능 |
+| `USER` | access token이 필요한 사용자 영역. `ROLE_USER`·`ROLE_ADMIN` 모두 호출할 수 있다. 소유권 조건은 각 엔드포인트 설명에 표기 |
 | `ADMIN` | `ROLE_ADMIN` 필요 |
 
-인증이 필요한 요청은 `Authorization: Bearer {accessToken}`을 사용한다. 이 값은 서버가 계정 ID와 역할을 복원해 소유권·권한·개인화 상태를 판단하는 데 필요하다.
+인증이 필요한 요청은 `Authorization: Bearer {accessToken}`을 사용한다. 이 값은 서버가 계정 ID와 역할을 복원해 소유권·권한을 판단하는 데 필요하다.
 
 ### 공통 요청 헤더
 
 | 파라미터 | 필요 이유 |
 | --- | --- |
 | `Content-Type: application/json` | JSON body를 DTO로 역직렬화하고 Bean Validation을 적용하기 위해 필요 |
-| `Authorization` | 인증 계정과 역할이 필요한 요청에 사용. PUBLIC 조회에서도 개인화가 필요하면 선택적으로 전달 |
+| `Content-Type: multipart/form-data` | 파일 업로드(`POST /api/study/sources/files`)만 쓴다. 파일과 제목을 한 요청에 담기 위해 필요 |
+| `Authorization` | 인증 계정과 역할이 필요한 요청에 사용 |
 
 ### Fail
 
@@ -122,11 +123,11 @@
 | Endpoint | Auth | Parameters — 필요한 이유 | Success | Fail |
 | --- | --- | --- | --- | --- |
 | `POST /api/study/sources` | USER | body `SourceRequest` — 학습할 자료. 저장 직후 문제 생성을 비동기로 시작 | `201 IdResponse`; 상태는 `GENERATING` | `400 VALIDATION_ERROR`(60만 자 초과 포함); 오늘 20개를 이미 올림 `429 DAILY_UPLOAD_LIMIT`; 인증 `401/403` |
-| `POST /api/study/sources/files` | USER | multipart `file` 필수, `title` 선택(비우면 파일 이름) — 글자를 뽑을 파일 | `201 IdResponse`; 상태는 `GENERATING` | 모르는 형식·NUL이 든 텍스트 `400 UNSUPPORTED_FILE`; `file` 없음·multipart가 깨짐 `400 INVALID_INPUT`; 20MB 초과 `413 FILE_TOO_LARGE`(서블릿 상한에 먼저 걸리면 `413 PAYLOAD_TOO_LARGE`); 300쪽 초과 `422 TOO_MANY_PAGES`; 암호·손상 `422 UNREADABLE_FILE`; 30초 초과 `422 CONVERSION_TIMEOUT`; 변환 메모리 초과 `422 CONVERSION_MEMORY_LIMIT`; 글자 없음 `422 NO_TEXT_FOUND`; 60만 자 초과 `422 TEXT_TOO_LONG`; 오늘 20개를 이미 올림 `429 DAILY_UPLOAD_LIMIT`; 다른 변환 중 `503 CONVERSION_BUSY` |
+| `POST /api/study/sources/files` | USER | multipart `file` 필수, `title` 선택(비우면 파일 이름. 100자를 넘으면 거절하지 않고 100자에서 자른다) — 글자를 뽑을 파일 | `201 IdResponse`; 상태는 `GENERATING` | 모르는 형식·NUL이 든 텍스트 `400 UNSUPPORTED_FILE`; `file` 없음·multipart가 깨짐 `400 INVALID_INPUT`; 20MB 초과 `413 PAYLOAD_TOO_LARGE`(서블릿 multipart 상한. 같은 상한의 `413 FILE_TOO_LARGE`는 이 상한을 거치지 않고 부를 때만 난다); 300쪽 초과 `422 TOO_MANY_PAGES`; 암호·손상 `422 UNREADABLE_FILE`; 30초 초과 `422 CONVERSION_TIMEOUT`; 변환 메모리 초과 `422 CONVERSION_MEMORY_LIMIT`; 글자 없음 `422 NO_TEXT_FOUND`; 60만 자 초과 `422 TEXT_TOO_LONG`; 오늘 20개를 이미 올림 `429 DAILY_UPLOAD_LIMIT`; 다른 변환 중 `503 CONVERSION_BUSY` |
 | `GET /api/study/sources` | USER | 없음 | `200 List<SourceSummary>` 최신순(히스토리) | 인증 `401/403` |
 | `GET /api/study/sources/{sourceId}` | USER | path `sourceId` | `200 SourceDetail`; 생성이 끝나면 `questionStatus=READY` | 남의 자료·없는 자료 `404 SOURCE_NOT_FOUND` |
-| `DELETE /api/study/sources/{sourceId}` | USER | path `sourceId` | `204 No Content`; 문서의 문제도 함께 지운다 | 남의 문서·없는 문서 `404 SOURCE_NOT_FOUND` |
-| `POST /api/study/questions/{questionId}/answers` | USER | body `AnswerRequest` — 내 답 | `200 AnswerResult`; 맞든 틀리든 정답·근거를 준다 | 이미 맞힌 문제 `409 ALREADY_SOLVED`; 동시 제출의 패자 `409 CONCURRENT_MODIFICATION`; 남의 문제·없는 문제 `404 QUESTION_NOT_FOUND` |
+| `DELETE /api/study/sources/{sourceId}` | USER | path `sourceId` | `204 No Content`; 문서의 문제도 함께 지운다 | 남의 문서·없는 문서 `404 SOURCE_NOT_FOUND`; 막 끝나는 생성과 겹치면 `409 CONCURRENT_MODIFICATION`(다시 지우면 된다) |
+| `POST /api/study/questions/{questionId}/answers` | USER | path `questionId`, body `AnswerRequest` — 내 답 | `200 AnswerResult`; 맞든 틀리든 정답·근거를 준다 | 답 200자 초과 `400 VALIDATION_ERROR`; 이미 맞힌 문제 `409 ALREADY_SOLVED`; 동시 제출의 패자 `409 CONCURRENT_MODIFICATION`; 남의 문제·없는 문제 `404 QUESTION_NOT_FOUND` |
 
 ### 요청 DTO와 파라미터 이유
 
@@ -150,7 +151,7 @@
 
 | 규칙 | 내용 |
 | --- | --- |
-| 남기는 조건 | 넷을 모두 만족해야 남긴다. ① 문제가 비어 있지 않고 500자 이하 ② 근거가 1000자 이하이고 자료에 그대로 있다(공백·NFC 차이 무시, 공백 정리 후 8자 이상) ③ 정답이 비어 있지 않고 100자 이하이며 근거 안에 그대로 있다 ④ 문제 안에 정답이 없다(공백을 모두 지우고 소문자로 맞춰 비교) |
+| 남기는 조건 | 넷을 모두 만족해야 남긴다. ① 문제가 비어 있지 않고 500자 이하 ② 근거가 1000자 이하이고 자료에 그대로 있다(공백·NFC 차이 무시, 공백 정리 후 8자 이상) ③ 정답이 비어 있지 않고 100자 이하이며 근거 안에 그대로 있다(공백·NFC 차이 무시) ④ 문제 안에 정답이 없다(공백을 모두 지우고 소문자로 맞춰 비교) |
 | 문제 생성 | 자료 저장을 커밋한 뒤 메모리 실행기에서 LLM을 부른다. LLM 호출은 서버 전체에서 한 번에 하나다. 뒤 생성은 앞 생성이 끝날 때까지 기다리고, 기다린 시간은 LLM 읽기 제한 시간(기본 60초)에 들어가지 않는다. 보낼 글자는 `ExcerptPicker`가 4000자 안으로 고른다. 남기는 조건에 맞지 않는 초안은 버리고 그 수를 남긴다. 남은 초안은 8개까지 저장한다. 초안이 0개면 `emptyReason`은 "AI가 응답하지 않았어요. 잠시 뒤 다시 올려 주세요."이고, 초안을 모두 버렸으면 버린 수를 알린다 |
 | 재시작 | 생성은 메모리 실행기에서 돌아 재시작하면 사라진다. 기동 직후 `GENERATING`에 머문 자료의 생성을 다시 맡긴다(인스턴스 하나 전제). 같은 자료의 생성이 두 번 돌아도 저장은 `GENERATING`일 때 한 번만 한다. 종료 중 끊긴 생성은 저장하지 않아 `GENERATING`으로 남고 다음 기동에 다시 맡는다. 종료 중이라 생성을 맡기지 못해도 업로드는 `201`로 끝나고 자료는 다음 기동에 생성된다 |
 | 하루 상한 | 계정마다 오늘(Asia/Seoul) 올린 자료가 지운 것까지 20개면 더 받지 않는다. 올릴 때마다 LLM을 한 번 부르기 때문이다. 문서와 따로 쌓는 업로드 기록(`study_uploads`)을 세므로 문서를 지워도 줄지 않는다. 세는 시점과 저장하는 시점 사이 경합으로 몇 개 넘을 수 있다 |

@@ -1,6 +1,6 @@
 # 정책
 
-권한·계정·삭제·AI 비용의 invariant를 이 문서가 소유한다. Endpoint/DTO/status는 [API 명세](./api/README.md), schema column ownership은 [DB Schema Ownership](./database/schema-ownership.md), 모듈 경계와 요청 흐름은 [architecture](./architecture/module-dependencies.md)·[요청 흐름](./architecture/flows.md)을 따른다.
+권한·계정·올린 자료·삭제·AI 비용의 invariant를 이 문서가 소유한다. Endpoint/DTO/status는 [API 명세](./api/README.md), schema column ownership은 [DB Schema Ownership](./database/schema-ownership.md), 모듈 경계와 요청 흐름은 [architecture](./architecture/module-dependencies.md)·[요청 흐름](./architecture/flows.md)을 따른다.
 
 현재 PostForge는 사용자가 올린 자료로 학습하는 서비스다([ADR-008](./decisions/adr-008-switch-to-learning-platform.md), [ADR-009](./decisions/adr-009-simplify-learning-flow.md)). 로그인은 유지하고, 뉴스 수집·자동 게시·데일리 종합과 게시판은 지웠다.
 
@@ -124,7 +124,7 @@ PostForge 삭제 정책은 일반 사용자에게 리소스를 더 이상 노출
 
 ## AI Cost
 
-> Current: 학습 문제 초안 생성, public read path AI 호출 금지, LLM 결과의 근거 검증(LLM 없이 결정적으로 처리), shared `TextGenerationClient` metric/log.
+> Current: 학습 문제 초안 생성, 목록·상세·풀기 AI 호출 금지, LLM 결과의 근거 검증(LLM 없이 결정적으로 처리), shared `TextGenerationClient` metric/log.
 
 PostForge의 AI 정책은 기능보다 비용 통제를 우선한다. AI는 모든 요청의 기본 동작이 아니라 명시적으로 실행되는 작업이다.
 

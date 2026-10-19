@@ -23,7 +23,7 @@ PostForge는 사용자가 올린 자료로 학습하는 서비스입니다. 근�
 | 위치 | 정본 책임 | 다른 문서의 원칙 |
 | --- | --- | --- |
 | [`api/`](./api/README.md) | endpoint, DTO, HTTP status, 인증 조건 | 시나리오에는 관련 API 문서 링크만 둔다 |
-| [`policy.md`](./policy.md) | 권한, 데이터 소유, 비용, 삭제, retention invariant | API 표나 모듈 의존성을 반복하지 않는다 |
+| [`policy.md`](./policy.md) | 권한, 데이터 소유, 올린 자료, 비용, 삭제, retention invariant | API 표나 모듈 의존성을 반복하지 않는다 |
 | [`architecture/`](./architecture/) | runtime 흐름, 모듈 경계, infrastructure ownership | business rule과 HTTP contract는 각 정본으로 넘긴다 |
 | [`architecture/flows.md`](./architecture/flows.md) | 요청부터 저장소까지의 내부 처리 흐름 | endpoint 세부 규격은 API 문서로 넘긴다 |
 | [`database/`](./database/) | schema ownership, ERD, Flyway 규칙 | 정책 문서에는 필요한 table 의미만 쓴다 |
