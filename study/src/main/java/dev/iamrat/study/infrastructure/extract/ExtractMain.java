@@ -39,6 +39,7 @@ public final class ExtractMain {
         return switch (format) {
             case PDF -> PdfText.read(input);
             case HWP -> HwpText.read(input);
+            case HWPX -> HwpxText.read(input);
             case TEXT -> throw new IllegalArgumentException("텍스트는 변환 프로세스 밖에서 읽는다");
         };
     }

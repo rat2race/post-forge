@@ -130,12 +130,12 @@ class UploadedFileReaderTest {
         first.join();
     }
 
-    private static void assertNoChildProcessAlive() {
+    static void assertNoChildProcessAlive() {
         await().atMost(SETTLE).untilAsserted(() ->
             assertThat(ProcessHandle.current().children().filter(ProcessHandle::isAlive).map(ProcessHandle::pid)).isEmpty());
     }
 
-    private static long conversionTempFiles() throws IOException {
+    static long conversionTempFiles() throws IOException {
         try (Stream<Path> files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
             return files.map(file -> file.getFileName().toString())
                 .filter(name -> name.startsWith("postforge-upload-") || name.startsWith("postforge-extract-"))

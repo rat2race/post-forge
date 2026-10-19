@@ -14,6 +14,7 @@ dependencies {
         exclude group: 'commons-logging', module: 'commons-logging'
     }
     implementation 'kr.dogfoot:hwplib:1.1.11'
+    implementation 'kr.dogfoot:hwpxlib:1.0.9'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -24,6 +24,12 @@ class FileFormatTest {
     }
 
     @Test
+    @DisplayName("HWPX는 zip 서명으로 알아본다")
+    void detectsHwpxByZipSignature() throws Exception {
+        assertThat(FileFormat.detect("lecture.dat", HwpxFixtures.withText("본문"))).isEqualTo(FileFormat.HWPX);
+    }
+
+    @Test
     @DisplayName("TXT·MD는 확장자로 고른다")
     void detectsTextByExtension() {
         byte[] text = "내용".getBytes(StandardCharsets.UTF_8);
