@@ -1,6 +1,6 @@
 # ADR-008 뉴스 자동 게시를 종료하고 사용자 자료 기반 학습 플랫폼으로 전환
 
-상태: **Accepted** (2026-10-02). [ADR-005](./adr-005-subscription-information-service.md)의 제품 정의를 대체한다. [ADR-007](./adr-007-remove-naver-news-source.md)이 미뤄 둔 "후속 수집원"에 대한 결정이기도 하다. 다른 뉴스 수집원은 찾지 않는다. 학습 활동 구성과 확장 게이트는 [ADR-009](./adr-009-simplify-learning-flow.md)가 대체한다(2026-10-19).
+상태: **Accepted** (2026-10-02), 일부 대체됨([ADR-009](./adr-009-simplify-learning-flow.md), 2026-10-19). [ADR-005](./adr-005-subscription-information-service.md)의 제품 정의를 대체한다. [ADR-007](./adr-007-remove-naver-news-source.md)이 미뤄 둔 "후속 수집원"에 대한 결정이기도 하다. 다른 뉴스 수집원은 찾지 않는다. 학습 활동 구성과 확장 게이트는 [ADR-009](./adr-009-simplify-learning-flow.md)가 대체한다(2026-10-19).
 
 ## 배경
 

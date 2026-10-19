@@ -21,7 +21,7 @@ class CorsConfigTest {
 
         CorsConfigurationSource source = config.corsConfigurationSource();
         CorsConfiguration corsConfiguration =
-            source.getCorsConfiguration(new MockHttpServletRequest("GET", "/api/posts"));
+            source.getCorsConfiguration(new MockHttpServletRequest("GET", "/api/study/sources"));
 
         assertThat(corsConfiguration).isNotNull();
         assertThat(corsConfiguration.getAllowedOrigins()).containsExactly("https://front.example");

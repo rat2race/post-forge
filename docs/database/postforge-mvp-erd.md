@@ -3,23 +3,13 @@
 > Current status: 현재 구현을 시각화한 derived document다.
 > Table ownership의 기준은 [DB Schema Ownership](./schema-ownership.md)이고, 물리 schema의 기준은 `app/src/main/resources/db/migration/`의 Flyway SQL이다.
 
-이 문서는 현재 relational schema의 관계, 컬럼, index를 ERD 관점으로 보여준다. 학습(`study_*`) 표는 [DB Schema Ownership](./schema-ownership.md)에 있다.
+이 문서는 계정 표의 관계와 컬럼을 ERD 관점으로 보여준다. 학습(`study_*`) 표는 [DB Schema Ownership](./schema-ownership.md)에 있다. 게시판 표는 2026-10-19에 지웠다([ADR-009](../decisions/adr-009-simplify-learning-flow.md)).
 
 ## ERD
 
 ```mermaid
 erDiagram
     ACCOUNTS ||--o{ ACCOUNT_ROLES : has
-    ACCOUNTS ||--o{ POSTS : writes
-    ACCOUNTS ||--o{ COMMENTS : writes
-    ACCOUNTS ||--o{ POST_LIKE : gives
-    ACCOUNTS ||--o{ COMMENT_LIKE : gives
-
-    POSTS ||--o{ POST_TAGS : has
-    POSTS ||--o{ COMMENTS : has
-    COMMENTS ||--o{ COMMENTS : replies
-    POSTS ||--o{ POST_LIKE : receives
-    COMMENTS ||--o{ COMMENT_LIKE : receives
 
     ACCOUNTS {
         bigint id PK
@@ -39,67 +29,4 @@ erDiagram
         bigint account_id FK
         varchar role
     }
-
-    POSTS {
-        bigint id PK
-        varchar title
-        varchar content
-        bigint views
-        bigint like_count
-        bigint account_id FK "accounts"
-        varchar nickname
-        timestamp created_at
-        varchar created_by
-        timestamp modified_at
-        varchar modified_by
-    }
-
-    POST_TAGS {
-        bigint post_id FK
-        varchar tag
-    }
-
-    COMMENTS {
-        bigint id PK
-        bigint post_id FK
-        varchar content
-        bigint account_id FK "accounts"
-        varchar nickname
-        bigint parent_id FK
-        bigint like_count
-        timestamp created_at
-        varchar created_by
-        timestamp modified_at
-        varchar modified_by
-    }
-
-    POST_LIKE {
-        bigint id PK
-        bigint post_id FK
-        bigint account_id FK "accounts"
-        timestamp created_at
-        varchar created_by
-        timestamp modified_at
-        varchar modified_by
-    }
-
-    COMMENT_LIKE {
-        bigint id PK
-        bigint comment_id FK
-        bigint account_id FK "accounts"
-        timestamp created_at
-        varchar created_by
-        timestamp modified_at
-        varchar modified_by
-    }
 ```
-
-## Index Targets
-
-| Query | Index Candidate |
-| --- | --- |
-| 게시글 최신순 | `posts(created_at)` |
-| 작성자 게시글 | `posts(account_id)` |
-| 댓글 조회 | `comments(post_id, created_at)` |
-| 대댓글 조회 | `comments(parent_id)` |
-| 중복 좋아요 방지 | `post_like(post_id, account_id)`, `comment_like(comment_id, account_id)` unique |

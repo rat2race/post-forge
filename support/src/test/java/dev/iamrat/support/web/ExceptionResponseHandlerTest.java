@@ -48,7 +48,7 @@ class ExceptionResponseHandlerTest {
     @DisplayName("CustomException은 ErrorCode의 상태와 코드를 응답으로 변환한다")
     void handleCustomException_returnsErrorCodeResponse() {
         CustomException exception = new CustomException(CommonErrorCode.TOO_MANY_REQUESTS);
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/posts/1/like");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/study/sources");
 
         ResponseEntity<ErrorResponse> response = handler.handleCustomException(exception, request);
 

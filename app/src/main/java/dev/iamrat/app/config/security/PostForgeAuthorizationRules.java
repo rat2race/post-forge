@@ -11,7 +11,6 @@ public class PostForgeAuthorizationRules {
     private static final String[] PUBLIC = {
             "/",
             "/index.html",
-            "/study.html",
             "/auth.js",
             "/favicon.ico",
             "/v3/api-docs/**",
@@ -31,24 +30,13 @@ public class PostForgeAuthorizationRules {
     };
 
     private static final String[] PUBLIC_GET = {
-            "/api/auth/email/verify",
-            "/api/posts",
-            "/api/posts/{postId:\\d+}",
-            "/api/posts/{postId:\\d+}/comments"
+            "/api/auth/email/verify"
     };
 
     private static final String[] USER_OR_ADMIN = {
             "/api/auth/logout",
             "/api/user/account",
             "/api/user/account/**",
-            "/api/user/profile",
-            "/api/user/profile/**",
-            "/api/posts",
-            "/api/posts/*",
-            "/api/posts/*/like",
-            "/api/posts/*/comments",
-            "/api/posts/*/comments/*",
-            "/api/posts/*/comments/*/like",
             "/api/study/**"
     };
 

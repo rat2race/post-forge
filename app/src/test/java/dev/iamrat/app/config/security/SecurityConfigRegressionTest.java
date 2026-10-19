@@ -46,17 +46,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -128,14 +124,6 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
-    @DisplayName("게시글 상세 조회는 인증 없이 허용한다")
-    void getPostDetail_allowsAnonymousAccess() throws Exception {
-        mockMvc.perform(get("/api/posts/1"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("post-detail"));
-    }
-
-    @Test
     @DisplayName("이메일 인증 링크는 잘못된 Bearer 헤더가 있어도 공개 엔드포인트로 처리한다")
     void emailVerification_allowsAnonymousAccessWithInvalidBearerHeader() throws Exception {
         willThrow(new CustomException(AuthErrorCode.INVALID_TOKEN))
@@ -147,14 +135,6 @@ class SecurityConfigRegressionTest {
                 .header("Authorization", "Bearer stale-access-token"))
             .andExpect(status().isOk())
             .andExpect(content().string("email-verified"));
-    }
-
-    @Test
-    @DisplayName("댓글 조회는 인증 없이 허용한다")
-    void getComments_allowsAnonymousAccess() throws Exception {
-        mockMvc.perform(get("/api/posts/1/comments"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("comments"));
     }
 
     @Test
@@ -186,54 +166,6 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
-    @DisplayName("게시글 생성은 익명 사용자를 차단한다")
-    void createPost_rejectsAnonymousAccess() throws Exception {
-        mockMvc.perform(post("/api/posts")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @WithMockUser(roles = "USER")
-    @DisplayName("게시글 생성은 USER 권한이면 허용한다")
-    void createPost_allowsUserRole() throws Exception {
-        mockMvc.perform(post("/api/posts")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("created"));
-    }
-
-    @Test
-    @WithMockUser(roles = "ADMIN")
-    @DisplayName("좋아요는 ADMIN만으로는 허용하지 않는다")
-    void likePost_rejectsAdminRole() throws Exception {
-        mockMvc.perform(post("/api/posts/1/like"))
-            .andExpect(status().isForbidden());
-    }
-
-    @Test
-    @WithMockUser(roles = "ADMIN")
-    @DisplayName("게시글 삭제는 ADMIN 권한이면 허용한다")
-    void deletePost_allowsAdminRole() throws Exception {
-        mockMvc.perform(delete("/api/posts/1"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("deleted"));
-    }
-
-    @Test
-    @WithMockUser(roles = "USER")
-    @DisplayName("댓글 수정은 USER 권한이면 허용한다")
-    void updateComment_allowsUserRole() throws Exception {
-        mockMvc.perform(put("/api/posts/1/comments/2")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
-            .andExpect(status().isOk())
-            .andExpect(content().string("comment-updated"));
-    }
-
-    @Test
     @DisplayName("학습 API는 익명 사용자를 차단한다")
     void studyApi_rejectsAnonymousAccess() throws Exception {
         mockMvc.perform(get("/api/study/ping"))
@@ -250,7 +182,7 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
-    @DisplayName("두 화면이 함께 쓰는 인증 스크립트는 로그인 전에도 받는다")
+    @DisplayName("인증 스크립트는 로그인 전에도 받는다")
     void sharedAuthScript_isPublic() throws Exception {
         mockMvc.perform(get("/auth.js"))
             .andExpect(status().isOk());
@@ -259,7 +191,7 @@ class SecurityConfigRegressionTest {
     @Test
     @DisplayName("학습 화면은 로그인 전에도 열린다")
     void studyPage_isPublic() throws Exception {
-        mockMvc.perform(get("/study.html"))
+        mockMvc.perform(get("/index.html"))
             .andExpect(status().isOk());
     }
 
@@ -306,7 +238,7 @@ class SecurityConfigRegressionTest {
         mockMvc.perform(get("/undeclared-route"))
             .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/posts/1/undeclared"))
+        mockMvc.perform(get("/api/undeclared"))
             .andExpect(status().isForbidden());
     }
 
@@ -377,8 +309,6 @@ class SecurityConfigRegressionTest {
         PasswordEncoderConfig.class,
         JwtAuthenticationEntryPoint.class,
         JwtAccessDeniedHandler.class,
-        DummyPostController.class,
-        DummyCommentController.class,
         DummyAccountController.class,
         DummyStudyController.class,
         DummyEmailVerificationController.class,
@@ -457,52 +387,6 @@ class SecurityConfigRegressionTest {
         })
         String handlePublicAuthPost(@RequestBody String ignored) {
             return "auth-public";
-        }
-    }
-
-    @RestController
-    @RequestMapping("/api/posts")
-    static class DummyPostController {
-
-        @GetMapping("/{postId}")
-        String getPost(@PathVariable Long postId) {
-            return "post-detail";
-        }
-
-        @PostMapping
-        @PreAuthorize("hasRole('USER')")
-        String createPost(@RequestBody String ignored) {
-            return "created";
-        }
-
-        @DeleteMapping("/{postId}")
-        @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-        String deletePost(@PathVariable Long postId) {
-            return "deleted";
-        }
-
-        @PostMapping("/{postId}/like")
-        @PreAuthorize("hasRole('USER')")
-        String likePost(@PathVariable Long postId) {
-            return "liked";
-        }
-
-    }
-
-    @RestController
-    @RequestMapping("/api/posts/{postId}/comments")
-    static class DummyCommentController {
-
-        @GetMapping
-        String getComments(@PathVariable Long postId) {
-            return "comments";
-        }
-
-        @PutMapping("/{commentId}")
-        @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-        String updateComment(@PathVariable Long postId, @PathVariable Long commentId,
-                             @RequestBody String ignored) {
-            return "comment-updated";
         }
     }
 

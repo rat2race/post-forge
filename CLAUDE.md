@@ -2,7 +2,7 @@
 
 사용자가 올린 자료로 학습하는 서비스. 자료에서 근거 문장이 그대로 있는 문제를 만든다. LLM은 자료를 올릴 때 문제 초안을 만들 때만 부르고 채점하지 않는다. 전환 근거와 원칙은 [ADR-008](docs/decisions/adr-008-switch-to-learning-platform.md)·[ADR-009](docs/decisions/adr-009-simplify-learning-flow.md), 학습 API와 규칙은 [API 명세](docs/api/README.md#study)를 따른다.
 
-뉴스 수집·자동 게시·데일리 종합과 그 시절의 초안 생성기·RAG 채팅·문서 적재·첨부파일은 ADR-008에 따라 지웠다. 게시판과 로그인은 유지한다.
+뉴스 수집·자동 게시·데일리 종합과 그 시절의 초안 생성기·RAG 채팅·문서 적재·첨부파일은 ADR-008에 따라 지웠다. 게시판은 `release/postforge`의 기술 블로그로 옮겼고 이 앱에서는 지웠다([ADR-009](docs/decisions/adr-009-simplify-learning-flow.md)). 로그인은 유지한다.
 
 ## 모듈 경계
 
@@ -14,9 +14,8 @@ Gradle modular monolith. 의존성 허용 표와 새 코드 배치 기준은 [mo
 | `support` | 공통 Spring 인프라 (`@Configuration`, advice, redis/persistence helper) |
 | `app` | 조립 + 실행 |
 | `auth` | 로그인, refresh token rotation |
-| `board` | 게시글·댓글·좋아요·조회수 |
 | `ai` | LLM 호출(`TextGenerationClient`, 프롬프트)과 `study`(학습 문제 초안) |
-| `study` | 사용자 자료 학습: 근거가 검증된 문제 (`/study.html`) |
+| `study` | 사용자 자료 학습: 근거가 검증된 문제 (`/`) |
 
 이전 제품 기능을 제거한 배경은 [ADR-004](docs/decisions/adr-004-scope-reduction.md)에 이력으로 보존한다. 새 작업의 범위는 현재 제품 정의와 실제 코드에서 판단한다.
 

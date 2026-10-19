@@ -49,7 +49,7 @@ class RequestLoggingFilterTest {
     @Test
     @DisplayName("요청 처리 동안 MDC에 requestId를 넣고 처리 후 정리한다")
     void requestLog_putsRequestIdIntoMdcAndClearsAfterward() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/posts");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/study/sources");
         request.addHeader(RequestLoggingFilter.REQUEST_ID_HEADER, "request-777");
         MockHttpServletResponse response = new MockHttpServletResponse();
         AtomicReference<String> mdcDuringRequest = new AtomicReference<>();
@@ -79,7 +79,7 @@ class RequestLoggingFilterTest {
     @Test
     @DisplayName("X-Request-Id 헤더가 없으면 UUID를 생성해 응답 헤더로 내려준다")
     void resolveRequestId_generatesUuidWhenHeaderMissing() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/posts");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/study/sources");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = (servletRequest, servletResponse) -> {
         };
@@ -93,7 +93,7 @@ class RequestLoggingFilterTest {
     @Test
     @DisplayName("X-Request-Id의 CR, LF, 탭은 '_'로 치환해 로그 인젝션을 막는다")
     void resolveRequestId_sanitizesControlCharacters() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/posts");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/study/sources");
         request.addHeader(RequestLoggingFilter.REQUEST_ID_HEADER, "req\rid\nwith\ttab");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = (servletRequest, servletResponse) -> {
@@ -108,7 +108,7 @@ class RequestLoggingFilterTest {
     @Test
     @DisplayName("100자를 초과하는 X-Request-Id는 100자로 잘라낸다")
     void resolveRequestId_truncatesOverMaxLength() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/posts");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/study/sources");
         request.addHeader(RequestLoggingFilter.REQUEST_ID_HEADER, "a".repeat(150));
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = (servletRequest, servletResponse) -> {
@@ -123,7 +123,7 @@ class RequestLoggingFilterTest {
     @Test
     @DisplayName("체인이 예외를 던져도 MDC의 requestId는 정리된다")
     void requestLog_clearsMdcWhenChainThrows() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/posts");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/study/sources");
         request.addHeader(RequestLoggingFilter.REQUEST_ID_HEADER, "request-500");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = (servletRequest, servletResponse) -> {

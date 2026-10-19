@@ -45,7 +45,7 @@ class RedisTimeoutTest {
     }
 
     @Test
-    @DisplayName("Redis가 멈추면 요청 가드는 3초 안에 실패한다 — 장애 중 로그인·좋아요 요청이 스레드를 오래 붙잡지 않는다")
+    @DisplayName("Redis가 멈추면 요청 가드는 3초 안에 실패한다 — 장애 중 로그인 요청이 스레드를 오래 붙잡지 않는다")
     void guardFailsFastWhenRedisHangs() {
         redisGuardOperations.incrementWithExpiry("guard:timeout:warmup", 60);
         REDIS.getDockerClient().pauseContainerCmd(REDIS.getContainerId()).exec();

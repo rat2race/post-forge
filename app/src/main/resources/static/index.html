@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PostForge</title>
+<title>PostForge 학습</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&display=swap">
@@ -13,7 +13,6 @@
   --ink:#10201f; --ink-2:#46585a; --ink-3:#7a8b8c;
   --rule:#d6dedf; --rule-soft:#e6ecec;
   --accent:#0d5c63; --accent-ink:#ffffff; --accent-soft:#dfeced;
-  --warn:#a13a37;
   --sans:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo',system-ui,sans-serif;
   --mono:'IBM Plex Mono','IBM Plex Sans KR',ui-monospace,Menlo,monospace;
 }
@@ -23,7 +22,6 @@
     --ink:#e5eded; --ink-2:#a1b3b3; --ink-3:#6d8182;
     --rule:#253334; --rule-soft:#1c2829;
     --accent:#52b5bc; --accent-ink:#0d1415; --accent-soft:#15302f;
-    --warn:#e08a84;
   }
 }
 *{box-sizing:border-box}
@@ -41,57 +39,44 @@ header.site{border-bottom:2px solid var(--ink);padding:1.1rem 0 .9rem;margin-bot
 .btn:hover{border-color:var(--accent);color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.primary:hover{opacity:.9;color:var(--accent-ink)}
+.btn:disabled{opacity:.5;cursor:wait}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cards{display:flex;flex-direction:column;gap:1px;background:var(--rule-soft);border:1px solid var(--rule)}
 .card{background:var(--surface);padding:1rem 1.15rem;display:block;color:var(--ink)}
-.card:hover{background:var(--surface-2)}
+a.card:hover{background:var(--surface-2)}
+.badges{display:flex;gap:.35rem;margin-bottom:.25rem;flex-wrap:wrap;align-items:center}
+.badge{font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:.14em .5em;border-radius:2px;background:var(--surface-2);color:var(--ink-2)}
+.badge.cat{background:var(--accent-soft);color:var(--accent)}
 .card h3{margin:0 0 .2rem;font-size:1.02rem;font-weight:600;letter-spacing:-.01em}
 .meta{font-size:.76rem;color:var(--ink-3);display:flex;gap:.7rem;flex-wrap:wrap}
-.pager{display:flex;gap:.6rem;justify-content:center;align-items:center;margin-top:1.2rem;font-size:.85rem;color:var(--ink-3)}
 .empty{padding:3rem 1rem;text-align:center;color:var(--ink-3);background:var(--surface);border:1px solid var(--rule)}
-article.post{background:var(--surface);border:1px solid var(--rule);padding:1.5rem 1.6rem}
-article.post h1{font-size:1.5rem;font-weight:700;letter-spacing:-.02em;line-height:1.3;margin:.4rem 0 .5rem}
-article.post .body{white-space:pre-wrap;font-size:.95rem;margin:1.1rem 0;line-height:1.8}
-.tags{display:flex;gap:.35rem;flex-wrap:wrap;margin:.8rem 0}
-.tag{font-family:var(--mono);font-size:.72rem;color:var(--accent);background:var(--accent-soft);padding:.1em .55em;border-radius:2px}
-.actions{display:flex;gap:.7rem;align-items:center;border-top:1px solid var(--rule-soft);margin-top:1rem;padding-top:1rem}
-.like{border:1px solid var(--rule);background:var(--surface);border-radius:999px;padding:.35rem .95rem;font-size:.85rem;color:var(--ink-2)}
-.like.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
-section.comments{margin-top:1.4rem}
-section.comments h2{font-size:1rem;border-bottom:1px solid var(--ink);padding-bottom:.4rem}
-.cmt{background:var(--surface);border:1px solid var(--rule);border-top:0;padding:.75rem 1rem}
-.cmt:first-of-type{border-top:1px solid var(--rule)}
-.cmt.reply{margin-left:1.6rem;background:var(--surface-2)}
-.cmt .head{display:flex;gap:.6rem;align-items:baseline;font-size:.78rem;color:var(--ink-3);margin-bottom:.15rem}
-.cmt .head b{color:var(--ink);font-size:.83rem}
-.cmt .body{font-size:.88rem;white-space:pre-wrap}
-.cmt .rowa{margin-top:.3rem;display:flex;gap:.7rem}
-.cmt .rowa button{border:0;background:none;font-size:.74rem;color:var(--ink-3);padding:0}
-.cmt .rowa button:hover{color:var(--accent)}
-form.cform{margin-top:.8rem;display:flex;flex-direction:column;gap:.5rem}
+article.post{background:var(--surface);border:1px solid var(--rule);padding:1.2rem 1.3rem}
+article.post h1{font-size:1.4rem;font-weight:700;letter-spacing:-.02em;line-height:1.3;margin:.3rem 0 .4rem}
+.evidence{border-left:3px solid var(--accent);background:var(--accent-soft);padding:.55rem .8rem;white-space:pre-wrap;font-size:.88rem;margin:.5rem 0 .8rem}
+.row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.muted{color:var(--ink-3);font-size:.8rem}
+.source-body{white-space:pre-wrap;font-size:.86rem;max-height:20rem;overflow:auto;background:var(--surface-2);padding:.8rem;border-radius:3px;margin-top:.5rem}
+h2.sect{font-size:1rem;border-bottom:1px solid var(--ink);padding-bottom:.4rem;margin:1.6rem 0 .8rem}
+form.wform{background:var(--surface);border:1px solid var(--rule);padding:1.2rem 1.3rem;display:flex;flex-direction:column;gap:.6rem}
+form.wform label{font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
 textarea,input[type=text],input[type=password]{font-family:var(--sans);font-size:.9rem;border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:3px;padding:.55rem .7rem;width:100%}
 textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 textarea{resize:vertical;min-height:4.5rem}
-.replyto{font-size:.78rem;color:var(--accent);display:flex;gap:.5rem;align-items:center}
-.replyto button{border:0;background:none;color:var(--warn);font-size:.74rem;padding:0}
-form.wform{background:var(--surface);border:1px solid var(--rule);padding:1.3rem 1.4rem;display:flex;flex-direction:column;gap:.7rem}
-form.wform label{font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
 dialog{border:1px solid var(--rule);border-radius:4px;background:var(--surface);color:var(--ink);padding:1.5rem 1.6rem;max-width:20rem;width:90%}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 .8rem;font-size:1.05rem}
 dialog form{display:flex;flex-direction:column;gap:.6rem}
-dialog .hint{font-size:.76rem;color:var(--ink-3);margin:.2rem 0 0}
 #toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--ground);padding:.55rem 1.1rem;border-radius:4px;font-size:.85rem;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 #toast.show{opacity:1}
 .back{font-size:.82rem;display:inline-block;margin-bottom:.7rem}
-.loading{padding:2.5rem;text-align:center;color:var(--ink-3);font-family:var(--mono);font-size:.8rem}
+.loading{padding:2.2rem;text-align:center;color:var(--ink-3);font-family:var(--mono);font-size:.8rem}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="site">
-    <a href="#/" style="color:inherit"><div class="brand"><small>PostForge</small>게시판</div></a>
+    <a href="#/" style="color:inherit"><div class="brand"><small>PostForge Study</small>내 자료로 공부하기</div></a>
     <div class="spacer"></div>
     <div class="authbox" id="authbox"></div>
   </header>
@@ -105,7 +90,6 @@ dialog .hint{font-size:.76rem;color:var(--ink-3);margin:.2rem 0 0}
     <input type="password" id="loginP" placeholder="비밀번호" autocomplete="current-password" required>
     <button class="btn primary" type="submit">로그인</button>
     <button class="btn" type="button" onclick="loginDlg.close()">닫기</button>
-    <p class="hint">회원가입은 이메일 인증이 필요해 API로만 제공됩니다 (POST /api/auth/register).</p>
   </form>
 </dialog>
 <div id="toast" role="status"></div>
@@ -113,24 +97,16 @@ dialog .hint{font-size:.76rem;color:var(--ink-3);margin:.2rem 0 0}
 <script src="/auth.js"></script>
 <script>
 'use strict';
-/* ---------- 상태 ---------- */
-const state = { page:0, replyTo:null };
-
-/* ---------- 유틸 ---------- */
 const $ = (s,el=document)=>el.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dt = s => s ? s.replace('T',' ').slice(0,16) : '';
 let toastT;
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2600); }
 
-
-/* ---------- 인증 ---------- */
 function renderAuth(){
   const el = $('#authbox');
   if (token()) {
-    el.innerHTML = `<span class="me">${esc(meName()||'회원')}님</span>
-      <a class="btn" href="#/write">글쓰기</a>
-      <button class="btn" id="logoutBtn">로그아웃</button>`;
+    el.innerHTML = `<span class="me">${esc(meName()||'회원')}님</span><button class="btn" id="logoutBtn">로그아웃</button>`;
     $('#logoutBtn').onclick = () => logout();
   } else {
     el.innerHTML = `<button class="btn primary" id="loginBtn">로그인</button>`;
@@ -147,141 +123,92 @@ $('#loginForm').addEventListener('submit', async e=>{
 // 로그인·로그아웃이나 만료로 인증이 바뀌면 다시 그린다(auth.js).
 window.addEventListener('pf-auth', () => { renderAuth(); route(); });
 
-/* ---------- 목록 ---------- */
-async function viewList(){
-  const app = $('#app');
-  app.innerHTML = `<div id="list" class="loading">LOADING…</div>`;
-  const q = new URLSearchParams({ page: state.page, size: 20 });
-  try {
-    const data = await api('/api/posts?'+q);
-    const list = $('#list');
-    if (!data.content.length) { list.outerHTML = `<div class="empty">아직 게시글이 없습니다</div>`; return; }
-    list.outerHTML = `<div class="cards">${data.content.map(p=>`
-      <a class="card" href="#/post/${p.id}">
-        <h3>${esc(p.title)}</h3>
-        <div class="meta"><span>${esc(p.nickname)}</span><span>조회 ${p.views}</span><span>좋아요 ${p.likeCount}</span><span>댓글 ${p.commentCount}</span><span>${dt(p.createdAt)}</span></div>
-      </a>`).join('')}</div>
-      <div class="pager">
-        <button class="btn" id="prev" ${data.first?'disabled':''}>← 이전</button>
-        <span>${data.page+1} / ${Math.max(data.totalPages,1)}</span>
-        <button class="btn" id="next" ${data.last?'disabled':''}>다음 →</button>
-      </div>`;
-    $('#prev').onclick=()=>{ state.page--; viewList(); };
-    $('#next').onclick=()=>{ state.page++; viewList(); };
-  } catch(err){ $('#list').textContent = err.message; }
-}
-
-/* ---------- 상세 ---------- */
-async function viewPost(id){
-  const app = $('#app');
-  app.innerHTML = `<div class="loading">LOADING…</div>`;
-  try {
-    const [p, cs] = await Promise.all([ api('/api/posts/'+id), api(`/api/posts/${id}/comments?size=100`) ]);
-    state.replyTo = null;
-    app.innerHTML = `<a class="back" href="#/">← 목록</a>
-      <article class="post">
-        <h1>${esc(p.title)}</h1>
-        <div class="meta"><span>${esc(p.nickname)}</span><span>조회 ${p.views}</span><span>${dt(p.createdAt)}</span></div>
-        <div class="body">${esc(p.content)}</div>
-        ${p.tags?.length?`<div class="tags">${p.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}
-        <div class="actions">
-          <button class="like ${p.isLiked?'on':''}" id="likeBtn">♥ 좋아요 <span id="likeN">${p.likeCount}</span></button>
-        </div>
-      </article>
-      <section class="comments">
-        <h2>댓글 ${cs.totalElements}</h2>
-        <div id="clist"></div>
-        <form class="cform" id="cform">
-          <div class="replyto" id="replyBox" hidden></div>
-          <textarea id="cbody" placeholder="${token()?'댓글을 입력하세요 (2자 이상)':'댓글을 쓰려면 로그인하세요'}" ${token()?'':'disabled'}></textarea>
-          <div><button class="btn primary" type="submit" ${token()?'':'disabled'}>등록</button></div>
-        </form>
-      </section>`;
-
-    /* 댓글: 부모 우선 + 대댓글 들여쓰기 */
-    const roots = cs.content.filter(c=>!c.parentId);
-    const byParent = {};
-    cs.content.filter(c=>c.parentId).forEach(c=>(byParent[c.parentId] ||= []).push(c));
-    const cmtHtml = c => `<div class="cmt ${c.parentId?'reply':''}">
-        <div class="head"><b>${esc(c.nickname)}</b><span>${dt(c.createdAt)}</span></div>
-        <div class="body">${esc(c.content)}</div>
-        <div class="rowa">
-          <button data-like="${c.id}" ${token()?'':'disabled'}>♥ ${c.likeCount}</button>
-          ${!c.parentId?`<button data-reply="${c.id}" data-name="${esc(c.nickname)}">답글</button>`:''}
-        </div></div>`;
-    $('#clist').innerHTML = roots.map(r=>cmtHtml(r)+(byParent[r.id]||[]).map(cmtHtml).join('')).join('')
-      || `<div class="empty">첫 댓글을 남겨보세요</div>`;
-
-    /* 좋아요 토글 */
-    let liked = p.isLiked;
-    $('#likeBtn').onclick = async ()=>{
-      if (!token()) { loginDlg.showModal(); return; }
-      try {
-        const r = await api(`/api/posts/${id}/like`, { method: liked?'DELETE':'POST' });
-        liked = r.isLiked;
-        $('#likeBtn').classList.toggle('on', liked);
-        $('#likeN').textContent = r.likeCount;
-      } catch(err){ toast(err.message); }
-    };
-    /* 답글 대상 지정 */
-    $('#clist').addEventListener('click', e=>{
-      const rb = e.target.closest('[data-reply]');
-      if (rb) {
-        state.replyTo = Number(rb.dataset.reply);
-        const box = $('#replyBox'); box.hidden = false;
-        box.innerHTML = `↳ ${esc(rb.dataset.name)}님에게 답글 <button type="button" id="cancelReply">취소</button>`;
-        $('#cancelReply').onclick = ()=>{ state.replyTo=null; box.hidden=true; };
-        $('#cbody').focus();
-      }
-      const lb = e.target.closest('[data-like]');
-      if (lb && token()) {
-        api(`/api/posts/${id}/comments/${lb.dataset.like}/like`, { method:'POST' })
-          .then(r=>{ lb.textContent = '♥ '+r.likeCount; })
-          .catch(err=>toast(err.message));
-      }
-    });
-    /* 댓글 등록 */
-    $('#cform').addEventListener('submit', async e=>{
-      e.preventDefault();
-      try {
-        await api(`/api/posts/${id}/comments`, { method:'POST',
-          body: JSON.stringify({ content: $('#cbody').value, parentId: state.replyTo }) });
-        viewPost(id);
-      } catch(err){ toast(err.message); }
-    });
-  } catch(err){ app.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
-}
-
-/* ---------- 글쓰기 ---------- */
-function viewWrite(){
-  if (!token()) { location.hash = '#/'; loginDlg.showModal(); return; }
-  $('#app').innerHTML = `<a class="back" href="#/">← 목록</a>
-    <form class="wform" id="wform">
-      <label>제목</label><input type="text" id="wTitle" maxlength="100" required>
-      <label>내용</label><textarea id="wBody" style="min-height:12rem" maxlength="10000" required></textarea>
-      <label>태그 (쉼표 구분, 선택)</label><input type="text" id="wTags" placeholder="spring, backend">
-      <div><button class="btn primary" type="submit">등록</button></div>
-    </form>`;
-  $('#wform').addEventListener('submit', async e=>{
-    e.preventDefault();
-    try {
-      const tags = $('#wTags').value.split(',').map(s=>s.trim()).filter(Boolean);
-      const r = await api('/api/posts', { method:'POST',
-        body: JSON.stringify({ title:$('#wTitle').value, content:$('#wBody').value, tags }) });
-      toast('등록되었습니다'); location.hash = '#/post/'+r.id;
-    } catch(err){ toast(err.message); }
-  });
-}
-
-/* ---------- 라우터 ---------- */
 function route(){
-  const h = location.hash || '#/';
-  const m = h.match(/^#\/post\/(\d+)/);
-  if (m) return viewPost(m[1]);
-  if (h.startsWith('#/write')) return viewWrite();
-  viewList();
+  if (!token()) {
+    $('#app').innerHTML = `<div class="empty">로그인하면 내가 올린 자료로 학습할 수 있어요.<br><br>
+      <button class="btn primary" onclick="loginDlg.showModal()">로그인</button></div>`;
+    return;
+  }
+  const m = (location.hash || '#/').match(/^#\/sources\/(\d+)$/);
+  if (m) return viewSource(+m[1]);
+  return viewSources();
 }
 window.addEventListener('hashchange', route);
+
+/* ---------- 내 자료: 올리기 · 목록 ---------- */
+// 응답을 기다린 뒤에는 요청을 보낸 화면의 노드가 아직 붙어 있을 때만 그린다. 그사이 다른 화면으로 갔으면 그 화면을 덮지 않는다.
+async function viewSources(){
+  $('#app').innerHTML = `<form class="wform" id="srcForm">
+      <label>새 자료</label>
+      <input type="text" id="srcTitle" placeholder="제목 (예: 트랜잭션 격리 수준)" maxlength="100" required>
+      <textarea id="srcContent" rows="9" maxlength="20000" required placeholder="공부할 내용을 붙여넣으세요."></textarea>
+      <div class="row"><span class="spacer"></span><button class="btn primary" type="submit">올리기</button></div>
+    </form>
+    <h2 class="sect">내 자료</h2>
+    <div id="srcList" class="loading">LOADING…</div>`;
+  const form = $('#srcForm'), el = $('#srcList');
+  form.onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const r = await post('/api/study/sources', { title: $('#srcTitle').value, content: $('#srcContent').value });
+      toast('자료를 올렸어요');
+      if (form.isConnected) location.hash = `#/sources/${r.id}`;
+    } catch(err){ toast(err.message); }
+  };
+  try {
+    const list = await api('/api/study/sources');
+    if (!el.isConnected) return;
+    el.className = list.length ? 'cards' : 'empty';
+    el.innerHTML = list.length ? list.map(s => `<a class="card" href="#/sources/${s.id}">
+        <div class="badges"><span class="badge ${s.questionStatus === 'READY' ? 'cat' : ''}">${s.questionStatus === 'READY' ? '문제 준비됨' : '문제 만드는 중'}</span></div>
+        <h3>${esc(s.title)}</h3><div class="meta">${dt(s.createdAt)}</div></a>`).join('')
+      : '아직 올린 자료가 없어요.';
+  } catch(e){ if (el.isConnected) el.textContent = e.message; }
+}
+
+/* ---------- 자료 상세: 문제와 근거 ---------- */
+let pollT;
+async function viewSource(id){
+  clearTimeout(pollT);
+  $('#app').innerHTML = '<div class="loading">LOADING…</div>';
+  const loading = $('#app').firstElementChild;
+  let s;
+  try { s = await api(`/api/study/sources/${id}`); } catch(e){ if (loading.isConnected) $('#app').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (!loading.isConnected) return;
+  $('#app').innerHTML = `<a class="back" href="#/">← 내 자료</a>
+    <article class="post">
+      <div class="badges" id="srcBadges"></div>
+      <h1>${esc(s.title)}</h1>
+      <details><summary class="muted">원문 보기</summary><div class="source-body">${esc(s.content)}</div></details>
+    </article>
+    <h2 class="sect">문제</h2>
+    <section id="questions"></section>`;
+  render(s);
+  const badges = $('#srcBadges');
+  const poll = async () => {
+    if (!badges.isConnected) return;
+    const next = await api(`/api/study/sources/${id}`).catch(() => null);
+    if (!badges.isConnected) return;
+    if (!next || next.questionStatus === 'GENERATING') { pollT = setTimeout(poll, 2000); return; }
+    render(next);
+  };
+  if (s.questionStatus === 'GENERATING') pollT = setTimeout(poll, 2000);
+}
+function render(s){
+  $('#srcBadges').innerHTML = s.questionStatus === 'GENERATING'
+    ? '<span class="badge cat">문제 만드는 중…</span>'
+    : `<span class="badge cat">문제 ${s.questions.length}개</span>` + (s.discardedQuestionCount
+      ? `<span class="badge" title="AI가 낸 문제 중 근거가 자료에 그대로 없거나 너무 길어서 뺀 수">${s.discardedQuestionCount}개 뺌</span>` : '');
+  const el = $('#questions');
+  if (s.questionStatus === 'GENERATING') {
+    el.innerHTML = '<div class="loading">AI가 자료를 읽고 문제를 만드는 중… 근거 문장이 자료에 그대로 있는 문제만 남깁니다.</div>';
+    return;
+  }
+  el.innerHTML = s.questions.length
+    ? `<div class="cards">${s.questions.map(q => `<div class="card"><h3>${esc(q.question)}</h3><div class="evidence">${esc(q.evidence)}</div></div>`).join('')}</div>`
+    : `<div class="empty">${esc(s.emptyReason || '아직 문제가 없어요.')}</div>`;
+}
+
 renderAuth();
 route();
 </script>

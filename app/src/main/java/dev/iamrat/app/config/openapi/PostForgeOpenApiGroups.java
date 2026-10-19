@@ -34,14 +34,6 @@ public class PostForgeOpenApiGroups {
     }
 
     @Bean
-    public GroupedOpenApi boardApi() {
-        return GroupedOpenApi.builder()
-            .group("board")
-            .pathsToMatch(PostForgeOpenApiRoutes.BOARD)
-            .build();
-    }
-
-    @Bean
     public GroupedOpenApi studyApi() {
         return GroupedOpenApi.builder()
             .group("study")
