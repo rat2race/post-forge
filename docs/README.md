@@ -1,6 +1,6 @@
 # PostForge 문서 안내
 
-PostForge는 사용자가 올린 자료로 학습하는 서비스입니다. 근거가 검증된 복습 문제, 간격 반복, 빈 페이지 정리, 가르치기를 제공합니다([ADR-008](./decisions/adr-008-switch-to-learning-platform.md)).
+PostForge는 사용자가 올린 자료로 학습하는 서비스입니다. 근거 문장이 자료에 그대로 있는 문제를 만듭니다([ADR-008](./decisions/adr-008-switch-to-learning-platform.md), [ADR-009](./decisions/adr-009-simplify-learning-flow.md)).
 
 이 문서는 문서의 진입점이자 정본(canonical source) 경계를 정의합니다.
 같은 표나 규칙을 여러 문서에 복사하지 않고, 소유 문서에 상세를 두고 나머지는 링크합니다.

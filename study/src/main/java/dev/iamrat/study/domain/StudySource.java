@@ -39,21 +39,15 @@ public class StudySource {
     @Column(nullable = false, length = 20)
     private QuestionStatus questionStatus;
 
-    // LLM이 낸 문제 초안 수. 근거 검증 통과율(ADR-008 게이트)의 분모다.
+    // LLM이 낸 문제 초안 수. 0이면 LLM이 응답하지 않은 것이다.
     @Column(nullable = false)
     private int draftedQuestionCount;
 
+    // 쓸 수 없어 버린 초안 수.
     @Column(nullable = false)
     private int discardedQuestionCount;
 
-    // 자료마다 빈 페이지 정리를 따로 간격 반복한다.
-    @Column(nullable = false)
-    private int recallBox;
-
-    @Column(nullable = false)
-    private LocalDateTime recallDueAt;
-
-    // 문제 생성 완료와 빈 페이지 일정 갱신이 겹쳐도 한쪽 변경이 덮이지 않게 한다.
+    // 원래 생성 작업과 기동 직후 복구가 같은 자료를 함께 맡아도 한쪽 저장만 남게 한다.
     @Version
     @Column(nullable = false)
     private Long version;
@@ -67,36 +61,13 @@ public class StudySource {
         source.title = title;
         source.content = content;
         source.questionStatus = QuestionStatus.GENERATING;
-        source.recallBox = 0;
-        source.recallDueAt = ReviewScheduler.firstRecallAt(now);
         source.createdAt = now;
         return source;
-    }
-
-    /** 하루 이상 간격이라 예정일이 되면 그날 내내 할 수 있다. */
-    public boolean isRecallDue(LocalDateTime now) {
-        return !recallDueAt.toLocalDate().isAfter(now.toLocalDate());
-    }
-
-    /** 예정된 빈 페이지일 때만 일정을 옮긴다. 예정 전에 한 정리는 기록만 남는다. */
-    public void recalled(ReviewGrade grade, LocalDateTime now) {
-        if (!isRecallDue(now)) {
-            return;
-        }
-        ReviewScheduler.Next next = ReviewScheduler.nextRecall(recallBox, grade, now);
-        this.recallBox = next.box();
-        this.recallDueAt = next.dueAt();
     }
 
     public void questionsReady(int draftedQuestionCount, int discardedQuestionCount) {
         this.questionStatus = QuestionStatus.READY;
         this.draftedQuestionCount = draftedQuestionCount;
         this.discardedQuestionCount = discardedQuestionCount;
-    }
-
-    /** 꼬리질문에서 LLM이 낸 초안도 근거 검증 통과율(ADR-008 게이트)에 더한다. */
-    public void followUpDrafted(int draftedQuestionCount, int discardedQuestionCount) {
-        this.draftedQuestionCount += draftedQuestionCount;
-        this.discardedQuestionCount += discardedQuestionCount;
     }
 }

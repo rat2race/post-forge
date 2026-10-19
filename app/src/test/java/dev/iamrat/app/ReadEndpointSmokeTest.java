@@ -92,7 +92,7 @@ class ReadEndpointSmokeTest {
         for (String path : List.of(
             "/api/posts", "/api/posts/" + postId, "/api/posts/" + postId + "/comments",
             "/api/user/account", "/api/user/profile",
-            "/api/study/sources", "/api/study/sources/" + sourceId, "/api/study/today", "/api/study/stats", "/api/study/records")) {
+            "/api/study/sources", "/api/study/sources/" + sourceId)) {
             record(failures, path + " (로그인)", mockMvc.perform(get(path).header(AUTHORIZATION, bearer)).andReturn().getResponse().getStatus());
         }
         for (String path : List.of("/api/posts", "/api/posts/" + postId, "/api/posts/" + postId + "/comments")) {

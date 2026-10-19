@@ -4,7 +4,7 @@ import java.text.Normalizer;
 
 /**
  * 질문의 근거가 자료에 "그대로" 있는지 결정적으로 확인한다.
- * LLM이 만든 질문도, 사용자가 만든 질문도 이 검사를 통과해야 복습 목록에 들어간다.
+ * LLM이 만든 질문은 이 검사를 통과해야 저장된다.
  */
 public final class EvidenceVerifier {
 

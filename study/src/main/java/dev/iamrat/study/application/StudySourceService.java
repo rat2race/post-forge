@@ -3,12 +3,8 @@ package dev.iamrat.study.application;
 import dev.iamrat.core.study.QuestionDraft;
 import dev.iamrat.core.study.StudyAssistant;
 import dev.iamrat.study.domain.EvidenceVerifier;
-import dev.iamrat.study.domain.KeyPointExtractor;
 import dev.iamrat.study.domain.StudyQuestion;
-import dev.iamrat.study.domain.StudyQuestion.Origin;
 import dev.iamrat.study.domain.StudyQuestionRepository;
-import dev.iamrat.study.domain.StudyRecord;
-import dev.iamrat.study.domain.StudyRecordRepository;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.domain.StudySourceRepository;
 import java.time.Clock;
@@ -39,19 +35,17 @@ public class StudySourceService {
         String questionStatus,
         int draftedQuestionCount,
         int discardedQuestionCount,
-        List<String> keyPoints,
         List<QuestionView> questions,
         String emptyReason,
         LocalDateTime createdAt
     ) {
     }
 
-    public record QuestionView(Long id, String question, String evidence, String origin, int box, LocalDateTime dueAt) {
+    public record QuestionView(Long id, String question, String evidence) {
     }
 
     private final StudySourceRepository sourceRepository;
     private final StudyQuestionRepository questionRepository;
-    private final StudyRecordRepository recordRepository;
     private final StudyAssistant studyAssistant;
     private final TransactionTemplate transactionTemplate;
     private final Executor executor;
@@ -60,7 +54,6 @@ public class StudySourceService {
     public StudySourceService(
         StudySourceRepository sourceRepository,
         StudyQuestionRepository questionRepository,
-        StudyRecordRepository recordRepository,
         StudyAssistant studyAssistant,
         TransactionTemplate transactionTemplate,
         @Qualifier("applicationTaskExecutor") Executor executor,
@@ -68,7 +61,6 @@ public class StudySourceService {
     ) {
         this.sourceRepository = sourceRepository;
         this.questionRepository = questionRepository;
-        this.recordRepository = recordRepository;
         this.studyAssistant = studyAssistant;
         this.transactionTemplate = transactionTemplate;
         this.executor = executor;
@@ -120,34 +112,18 @@ public class StudySourceService {
     public SourceDetail get(Long ownerAccountId, Long sourceId) {
         StudySource source = sourceRepository.getOwned(sourceId, ownerAccountId);
         List<QuestionView> questions = questionRepository.findBySourceIdOrderById(sourceId).stream()
-            .map(question -> new QuestionView(question.getId(), question.getQuestion(), question.getEvidence(),
-                question.getOrigin().name(), question.getBox(), question.getDueAt()))
+            .map(question -> new QuestionView(question.getId(), question.getQuestion(), question.getEvidence()))
             .toList();
         return new SourceDetail(source.getId(), source.getTitle(), source.getContent(),
             source.getQuestionStatus().name(), source.getDraftedQuestionCount(), source.getDiscardedQuestionCount(),
-            KeyPointExtractor.extract(source.getContent()), questions, emptyReason(source, questions), source.getCreatedAt());
-    }
-
-    @Transactional
-    public Long addQuestion(Long ownerAccountId, Long sourceId, String question, String evidence) {
-        StudySource source = sourceRepository.getOwned(sourceId, ownerAccountId);
-        StudyQuestion created = questionRepository.save(
-            StudyQuestion.create(source, question, evidence, Origin.USER, now()));
-        recordRepository.save(StudyRecord.questionMade(source, created, now()));
-        return created.getId();
+            questions, emptyReason(source, questions), source.getCreatedAt());
     }
 
     /** LLM 호출은 트랜잭션 밖에서 하고, 결과 저장만 짧은 트랜잭션으로 묶는다. */
     private void generateQuestions(StudySource source) {
         String content = source.getContent();
         List<QuestionDraft> drafts = studyAssistant.draftQuestions(content, QUESTION_LIMIT);
-        List<QuestionDraft> verified = drafts.stream().filter(draft -> isUsable(content, draft)).toList();
-        // 버린 수는 근거 실패만 센다. 근거는 맞는데 문제가 길어 못 쓴 초안까지 세면 근거 검증 통과율(ADR-008 게이트)이 낮게 잡힌다.
-        int discarded = (int) drafts.stream().filter(draft -> !EvidenceVerifier.isQuoted(content, draft.evidence())).count();
-        Origin origin = verified.isEmpty() ? Origin.RULE : Origin.LLM;
-        List<QuestionDraft> chosen = verified.isEmpty()
-            ? RuleQuestionGenerator.generate(content, QUESTION_LIMIT)
-            : verified.stream().limit(QUESTION_LIMIT).toList();
+        List<QuestionDraft> usable = drafts.stream().filter(draft -> isUsable(content, draft)).toList();
         LocalDateTime now = now();
 
         transactionTemplate.executeWithoutResult(status -> {
@@ -156,27 +132,26 @@ public class StudySourceService {
             if (managed.getQuestionStatus() != StudySource.QuestionStatus.GENERATING) {
                 return;
             }
-            chosen.forEach(draft -> questionRepository.save(
-                StudyQuestion.create(source, draft.question(), draft.evidence(), origin, now)));
-            managed.questionsReady(drafts.size(), discarded);
+            usable.stream().limit(QUESTION_LIMIT).forEach(draft -> questionRepository.save(
+                StudyQuestion.create(source, draft.question(), draft.evidence(), now)));
+            managed.questionsReady(drafts.size(), drafts.size() - usable.size());
         });
     }
 
-    /** 문제가 0개면 왜 그런지, 자료를 어떻게 고치면 되는지 알려 준다. */
+    /** 문제가 0개면 왜 그런지 알려 준다. 초안이 하나도 없으면 LLM이 응답하지 않은 것이다. */
     private static String emptyReason(StudySource source, List<QuestionView> questions) {
         if (source.getQuestionStatus() != StudySource.QuestionStatus.READY || !questions.isEmpty()) {
             return null;
         }
-        String fix = "근거로 쓸 8자 이상의 문장이나 마크다운 제목(#)·목록(-)을 찾지 못했어요. 내용을 더 붙이거나 제목·목록으로 나눠 주세요.";
         int drafted = source.getDraftedQuestionCount();
-        if (drafted > 0 && source.getDiscardedQuestionCount() == drafted) {
-            return "AI가 낸 문제 " + drafted + "개는 근거가 자료에 그대로 없어 모두 버렸고, " + fix;
+        if (drafted == 0) {
+            return "AI가 응답하지 않았어요. 잠시 뒤 다시 올려 주세요.";
         }
-        return fix;
+        return "AI가 낸 문제 " + drafted + "개가 문서와 맞지 않아 모두 뺐어요.";
     }
 
     // 길이 상한은 study_questions 컬럼 길이와 같다.
-    static boolean isUsable(String content, QuestionDraft draft) {
+    private static boolean isUsable(String content, QuestionDraft draft) {
         return draft.question() != null && !draft.question().isBlank() && draft.question().length() <= 500
             && draft.evidence() != null && draft.evidence().length() <= 1000
             && EvidenceVerifier.isQuoted(content, draft.evidence());

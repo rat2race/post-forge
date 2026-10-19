@@ -43,7 +43,7 @@ public class LlmConfig {
             .openAiApi(compatibleApi)
             .defaultOptions(chatOptions())
             // Spring AI 기본값은 실패를 간격을 늘려 가며 10번까지 다시 보낸다. 생성 한 번이 수십 초라 재시도가 쌓이면 프록시 제한(524)을 넘는다.
-            // 모델은 한 번만 보내고, 실패 처리(규칙 문제로 대체 등)는 호출자가 정한다.
+            // 모델은 한 번만 보내고, 실패 처리는 호출자가 정한다.
             .retryTemplate(RetryTemplate.builder().maxAttempts(1).build())
             .build();
     }

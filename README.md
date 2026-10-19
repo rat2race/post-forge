@@ -1,21 +1,21 @@
 # PostForge
 
-> 사용자가 올린 자료로 학습하는 서비스 — 근거가 검증된 복습 문제, 간격 반복, 빈 페이지 정리, 가르치기
+> 사용자가 올린 자료로 학습하는 서비스 — 근거 문장이 자료에 그대로 있는 문제를 만든다
 
-PostForge는 사용자가 올린 자료(마크다운·텍스트)에서 근거 문장이 그대로 있는 복습 문제를 만들고, 간격 반복으로 다시 풀게 하는 학습 서비스의 백엔드입니다.
-채점은 학습자가 직접 하고, LLM은 문제 초안·AI 학생 질문·꼬리질문처럼 버튼을 누를 때만 부릅니다. 전환 근거와 원칙은 [ADR-008](./docs/decisions/adr-008-switch-to-learning-platform.md)에 있습니다.
+PostForge는 사용자가 올린 자료(텍스트)에서 근거 문장이 그대로 있는 문제를 만드는 학습 서비스의 백엔드입니다.
+LLM은 자료를 올릴 때 문제 초안을 만들 때만 부르고 채점하지 않습니다. 전환 근거와 원칙은 [ADR-008](./docs/decisions/adr-008-switch-to-learning-platform.md)과 [ADR-009](./docs/decisions/adr-009-simplify-learning-flow.md)에 있습니다.
 
 ## 핵심 기능
 
 | 영역 | 현재 구현 |
 | --- | --- |
-| 학습 | 근거 문장 검증 문제(LLM 초안, 실패하면 규칙 문제), 간격 반복(10분·1·3·7·14·30일), 빈 페이지 정리(자료별 일정·언급 제안), 가르치기, 꼬리질문, 잔디·게이트 지표 (`/study.html`) |
+| 학습 | 근거 문장 검증 문제(LLM 초안 중 근거가 자료에 그대로 있는 것만 남김) (`/study.html`) |
 | 인증 | JWT, Redis refresh token rotation, OAuth2, 이메일 인증, 로그인 보호 |
 | 게시판 | 게시글, 댓글/대댓글, 좋아요, 조회수, 작성자 소유권 검증 |
-| AI | Spring AI, OpenAI-compatible LLM(로컬은 Ollama `qwen3:8b`). 문제 초안·AI 학생 질문·꼬리질문만 만들고 채점하지 않는다 |
+| AI | Spring AI, OpenAI-compatible LLM(로컬은 Ollama `qwen3:8b`). 문제 초안만 만들고 채점하지 않는다 |
 | 운영 기반 | Flyway baseline, Docker layered jar, requestId 로그, Prometheus/Grafana |
 
-뉴스 수집·자동 게시·데일리 종합, 그 시절의 초안 생성기·RAG 채팅·문서 적재·첨부파일은 ADR-008에 따라 지웠습니다.
+뉴스 수집·자동 게시·데일리 종합, 그 시절의 초안 생성기·RAG 채팅·문서 적재·첨부파일은 ADR-008에 따라 지웠습니다. 빈 페이지 정리·가르치기·꼬리질문·직접 만든 문제·기록·잔디·규칙 문제·간격 반복은 ADR-009에 따라 지웠습니다.
 
 ## Architecture
 

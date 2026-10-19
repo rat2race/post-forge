@@ -24,11 +24,9 @@ class PromptResourceLoaderTest {
     }
 
     @Test
-    @DisplayName("학습 프롬프트 리소스를 모두 읽을 수 있다")
+    @DisplayName("학습 프롬프트 리소스를 읽을 수 있다")
     void load_readsStudyPromptResources() {
         assertThat(loader.load("prompts/study-question-system.md")).contains("복습 문제를 만드는 출제자");
-        assertThat(loader.load("prompts/study-student-system.md")).isNotBlank();
-        assertThat(loader.load("prompts/study-follow-up-system.md")).contains("꼬리질문");
     }
 
     @Test
