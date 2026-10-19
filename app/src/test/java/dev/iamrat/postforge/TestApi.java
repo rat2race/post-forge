@@ -86,4 +86,16 @@ public class TestApi {
             .andExpect(status().isCreated());
         return ((Number) read(result, "$.id")).longValue();
     }
+
+    public ResultActions createComment(String token, long postId, Long parentId) throws Exception {
+        return mockMvc.perform(post("/api/posts/{postId}/comments", postId)
+            .header(HttpHeaders.AUTHORIZATION, bearer(token))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json("parentId", parentId, "content", "테스트 댓글")));
+    }
+
+    public long createCommentId(String token, long postId, Long parentId) throws Exception {
+        ResultActions result = createComment(token, postId, parentId).andExpect(status().isCreated());
+        return ((Number) read(result, "$.id")).longValue();
+    }
 }

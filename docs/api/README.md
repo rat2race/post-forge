@@ -68,3 +68,19 @@
 - `PostSummary`: `id, title, nickname, views, likeCount, commentCount, createdAt`. 본문은 싣지 않는다.
 - `PostResponse`: `id, accountId, nickname, title, content, views, likeCount, isLiked, createdAt, modifiedAt`.
 - 남의 글을 고치거나 지우면 `403 FORBIDDEN`. 글을 지우면 댓글과 좋아요도 함께 지워진다.
+
+## Comments
+
+| method | path | 인증 | 요청 | 성공 응답 |
+|---|---|---|---|---|
+| POST | `/api/posts/{postId}/comments` | USER | `{parentId?, content}` | `201 CommentResponse` |
+| GET | `/api/posts/{postId}/comments?page=0&size=50` | PUBLIC | | `200 PageResponse<CommentResponse>` |
+| PUT | `/api/posts/{postId}/comments/{commentId}` | USER, 작성자 | `{content}` | `200 CommentResponse` |
+| DELETE | `/api/posts/{postId}/comments/{commentId}` | USER, 작성자 | | `204` |
+
+- `content` 2-500자. 목록은 작성 순(`createdAt` 오름차순) 고정이다.
+- `parentId`를 주면 답글이다. 부모는 같은 글의 댓글이어야 하고(`400 INVALID_COMMENT_PARENT`), 답글에는 답글을 달 수 없다(`400 REPLY_DEPTH_EXCEEDED`). 없는 부모는 `404 COMMENT_NOT_FOUND`.
+- 없는 글에 쓰면 `404 POST_NOT_FOUND`. 목록은 없는 글이면 빈 페이지다.
+- 경로의 글에 속하지 않은 댓글을 고치거나 지우면 `404 COMMENT_NOT_FOUND`, 남의 댓글이면 `403 FORBIDDEN`.
+- `CommentResponse`: `id, postId, parentId, accountId, nickname, content, likeCount, isLiked, createdAt, modifiedAt`.
+- 댓글을 지우면 그 답글과 좋아요도 함께 지워진다.
