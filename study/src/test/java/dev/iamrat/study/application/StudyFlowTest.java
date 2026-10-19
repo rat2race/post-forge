@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.core.study.QuestionDraft;
+import dev.iamrat.core.study.StudyAssistant;
 import dev.iamrat.study.application.StudyPracticeService.AnswerResult;
 import dev.iamrat.study.application.StudySourceService.QuestionView;
 import dev.iamrat.study.application.StudySourceService.SourceDetail;
@@ -28,6 +29,8 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -233,6 +236,95 @@ class StudyFlowTest {
 
         assertThat(sources.get(me, sourceId).questions()).extracting(QuestionView::question)
             .containsExactly("무엇을 읽나요?");
+    }
+
+    @Test
+    @DisplayName("종료 중 끊긴 생성은 저장하지 않고 GENERATING으로 남겨 다음 기동에 넘긴다")
+    void interruptedGenerationStaysGenerating() {
+        // 종료 중인 실행기는 일하는 스레드를 인터럽트하고, LLM 어댑터는 그때 빈 응답을 돌려준다.
+        StudySourceService interrupted = newService((content, limit) -> {
+            Thread.currentThread().interrupt();
+            return List.of();
+        }, Runnable::run);
+        Long sourceId;
+        try {
+            sourceId = interrupted.create(me, "격리 수준", CONTENT);
+        } finally {
+            // 인터럽트 표시가 남으면 다음 DB 호출이 끊긴다.
+            Thread.interrupted();
+        }
+
+        assertThat(sources.get(me, sourceId).questionStatus()).isEqualTo("GENERATING");
+    }
+
+    @Test
+    @DisplayName("LLM 차례를 기다리다 끊긴 생성은 LLM을 부르지 않고 GENERATING으로 남는다")
+    void generationInterruptedWhileWaitingSkipsLlm() {
+        int before = assistant.calls;
+        StudySourceService interrupted = newService(assistant, task -> {
+            Thread.currentThread().interrupt();
+            try {
+                task.run();
+            } finally {
+                Thread.interrupted();
+            }
+        });
+
+        Long sourceId = interrupted.create(me, "격리 수준", CONTENT);
+
+        assertThat(assistant.calls).isEqualTo(before);
+        assertThat(sources.get(me, sourceId).questionStatus()).isEqualTo("GENERATING");
+    }
+
+    @Test
+    @DisplayName("실행기가 닫혀 생성을 맡기지 못해도 업로드는 성공하고 자료는 GENERATING으로 남는다")
+    void uploadSucceedsWhenExecutorIsClosed() {
+        StudySourceService closing = newService(assistant, task -> {
+            throw new RejectedExecutionException("closed");
+        });
+
+        Long sourceId = closing.create(me, "격리 수준", CONTENT);
+
+        assertThat(sources.get(me, sourceId).questionStatus()).isEqualTo("GENERATING");
+    }
+
+    @Test
+    @DisplayName("LLM 호출은 한 번에 하나씩 해서, 뒤 생성이 기다리는 동안 읽기 제한 시간을 쓰지 않는다")
+    void llmCallsRunOneAtATime() throws Exception {
+        AtomicInteger inFlight = new AtomicInteger();
+        AtomicInteger maxInFlight = new AtomicInteger();
+        List<Runnable> queued = new ArrayList<>();
+        StudySourceService queuedSources = newService((content, limit) -> {
+            maxInFlight.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                inFlight.decrementAndGet();
+            }
+            return List.of();
+        }, queued::add);
+        queuedSources.create(me, "1장", CONTENT);
+        queuedSources.create(me, "2장", CONTENT);
+
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<Object>> runs = queued.stream().map(job -> pool.submit(() -> {
+                start.await();
+                job.run();
+                return null;
+            })).toList();
+            start.countDown();
+            for (Future<Object> run : runs) {
+                run.get();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(maxInFlight).hasValue(1);
     }
 
     @Test
@@ -507,7 +599,11 @@ class StudyFlowTest {
     }
 
     private StudySourceService newQueuedService(List<Runnable> queued) {
-        return new StudySourceService(sourceRepository, questionRepository, uploadRepository, assistant, fileReader,
-            transactionTemplate, queued::add, clock);
+        return newService(assistant, queued::add);
+    }
+
+    private StudySourceService newService(StudyAssistant studyAssistant, Executor executor) {
+        return new StudySourceService(sourceRepository, questionRepository, uploadRepository, studyAssistant, fileReader,
+            transactionTemplate, executor, clock);
     }
 }

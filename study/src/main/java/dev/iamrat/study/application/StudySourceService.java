@@ -21,6 +21,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -74,6 +76,10 @@ public class StudySourceService {
     private final TransactionTemplate transactionTemplate;
     private final Executor executor;
     private final Clock clock;
+    // LLM 읽기 제한 시간(기본 60초)은 요청마다 센다. 동시에 보내면 LLM 서버 앞에서 기다린 시간까지 그 안에 들어가 뒤 요청이 끊긴다.
+    // ponytail: 서버 전체에서 LLM 호출 하나. 생성이 45초 안팎이라 연달아 올리면 뒤 문서는 앞 생성이 끝날 때까지 기다린다.
+    // LLM 서버가 여럿을 함께 받을 수 있으면 허용 수를 늘린다.
+    private final Semaphore llmSlot = new Semaphore(1);
 
     public StudySourceService(
         StudySourceRepository sourceRepository,
@@ -164,13 +170,18 @@ public class StudySourceService {
     }
 
     private void submit(StudySource source) {
-        executor.execute(() -> {
-            try {
-                generateQuestions(source);
-            } catch (RuntimeException e) {
-                log.error("study question generation failed. sourceId={}", source.getId(), e);
-            }
-        });
+        try {
+            executor.execute(() -> {
+                try {
+                    generateQuestions(source);
+                } catch (RuntimeException e) {
+                    log.error("study question generation failed. sourceId={}", source.getId(), e);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            // 종료 중이라 실행기가 닫혔다. 자료는 이미 저장돼 GENERATING으로 남고, 다음 기동이 다시 맡는다.
+            log.info("study question generation left for next start. sourceId={}", source.getId());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -207,10 +218,29 @@ public class StudySourceService {
         sourceRepository.delete(sourceRepository.getOwned(sourceId, ownerAccountId));
     }
 
-    /** LLM 호출은 트랜잭션 밖에서 하고, 결과 저장만 짧은 트랜잭션으로 묶는다. */
+    /**
+     * LLM 호출은 트랜잭션 밖에서 하고, 결과 저장만 짧은 트랜잭션으로 묶는다.
+     * 종료 중인 실행기는 일하는 스레드를 인터럽트한다. 그때는 저장하지 않아 자료가 GENERATING으로 남고, 다음 기동이 다시 맡는다.
+     */
     private void generateQuestions(StudySource source) {
         String content = source.getContent();
-        List<QuestionDraft> drafts = studyAssistant.draftQuestions(ExcerptPicker.pick(content), QUESTION_LIMIT);
+        String excerpt = ExcerptPicker.pick(content);
+        try {
+            llmSlot.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        List<QuestionDraft> drafts;
+        try {
+            drafts = studyAssistant.draftQuestions(excerpt, QUESTION_LIMIT);
+        } finally {
+            llmSlot.release();
+        }
+        // 끊긴 LLM 호출은 빈 응답으로 돌아온다. 저장하면 "AI가 응답하지 않았어요"인 READY로 굳어 다시 맡지 않는다.
+        if (Thread.currentThread().isInterrupted()) {
+            return;
+        }
         List<QuestionDraft> usable = drafts.stream().filter(draft -> QuestionDraftRules.isUsable(content, draft)).toList();
         LocalDateTime now = now();
 
