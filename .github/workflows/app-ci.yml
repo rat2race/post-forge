@@ -51,7 +51,6 @@ jobs:
       - name: Run tests
         run: |
           ./gradlew check \
-            -PexcludeTags=eval \
             --build-cache \
             --no-daemon
 

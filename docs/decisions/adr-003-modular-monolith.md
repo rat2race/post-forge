@@ -1,6 +1,6 @@
 # ADR-003 모듈러 모놀리스
 
-상태: **Accepted**
+상태: **Superseded** (2026-10-19, [ADR-009](./adr-009-single-module-board.md))
 
 PostForge는 하나의 Spring Boot 애플리케이션으로 배포하되, 내부는 기능 경계별 Gradle module로 나눈다.
 목표는 초기 운영 복잡도를 낮게 유지하면서 서비스 분리가 필요해질 때 경계를 식별하기 쉽게 만드는 것이다.

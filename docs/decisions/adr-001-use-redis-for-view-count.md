@@ -1,5 +1,7 @@
 # ADR-001 조회수에 Redis 사용
 
+상태: **Superseded** (2026-10-19, [ADR-009](./adr-009-single-module-board.md))
+
 ## 배경
 
 게시글 상세 조회는 자주 호출되고, 매 요청마다 RDB `posts.views`를 즉시 update하면 write amplification과 row contention이 생긴다.

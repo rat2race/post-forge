@@ -19,27 +19,5 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    container_name: postforge-redis
-    ports:
-      - "6379:6379"
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-
-  # 로컬 메일 수신함. 앱은 SMTP localhost:1025 로 보내고, 받은 메일은 http://localhost:8025 에서 본다.
-  mailpit:
-    image: axllent/mailpit:v1.31.2
-    container_name: postforge-mailpit
-    ports:
-      - "1025:1025"
-      - "8025:8025"
-    restart: unless-stopped
-
 volumes:
-  # 이전 볼륨(postgres_data_pg18_parent)은 Flyway 이전 스키마라 새 볼륨을 쓴다.
   pgdata:

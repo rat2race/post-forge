@@ -18,7 +18,8 @@ COPY --from=extractor /builder/extracted/application/ ./
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin postforge
 USER postforge
 
-ENV JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
+# 생성 시각은 JVM 시각(LocalDateTime)으로 저장하고 화면은 그대로 보여 준다. 컨테이너 기본 UTC 대신 한국 시각으로 맞춘다.
+ENV JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Seoul"
 
 EXPOSE 8080
 

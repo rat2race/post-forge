@@ -1,5 +1,7 @@
 # ADR-002 Refresh Token Rotation
 
+상태: **Superseded** (2026-10-19, [ADR-009](./adr-009-single-module-board.md))
+
 ## 배경
 
 PostForge는 access token을 stateless JWT로 처리한다.
