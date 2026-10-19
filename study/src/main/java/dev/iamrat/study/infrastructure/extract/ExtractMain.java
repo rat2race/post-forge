@@ -2,6 +2,8 @@ package dev.iamrat.study.infrastructure.extract;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.iamrat.core.global.exception.CustomException;
+import dev.iamrat.study.domain.StudySource;
+import dev.iamrat.study.support.error.StudyErrorCode;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
@@ -26,6 +28,10 @@ public final class ExtractMain {
         Map<String, Object> result;
         try {
             ExtractedText extracted = read(format, input);
+            // 넘기면 앱 JVM이 상한을 보기도 전에 그 글자를 모두 메모리에 올린다. 상한은 여기서 본다.
+            if (extracted.text().length() > StudySource.MAX_CONTENT_LENGTH) {
+                throw new CustomException(StudyErrorCode.TEXT_TOO_LONG);
+            }
             result = Map.of("text", extracted.text(), "notes", extracted.notes());
         } catch (CustomException rejected) {
             result = Map.of("error", rejected.getErrorCode().name(), "detail", "rejected");

@@ -57,6 +57,37 @@ class UploadedFileReaderTest {
     }
 
     @Test
+    @DisplayName("60만 자에 들 수 없는 크기의 텍스트 파일은 글자로 풀기 전에 거절한다")
+    void rejectsTextFileTooLongBeforeDecoding() {
+        byte[] withBomAtLimit = ("﻿" + "가".repeat(600_000)).getBytes(StandardCharsets.UTF_8);
+        byte[] tooLong = "a".repeat(1_800_004).getBytes(StandardCharsets.US_ASCII);
+
+        assertThat(reader.read("limit.txt", withBomAtLimit).text()).hasSize(600_000);
+        assertThatThrownBy(() -> reader.read("big.txt", tooLong))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.TEXT_TOO_LONG);
+    }
+
+    @Test
+    @DisplayName("변환 프로세스가 뽑은 글자가 60만 자를 넘으면 글자를 넘기지 않고 거절한다")
+    void childRejectsExtractedTextOverLimit() throws Exception {
+        assertThat(reader.read("limit.hwpx", HwpxFixtures.withText("가".repeat(600_000))).text()).hasSize(600_000);
+        assertThatThrownBy(() -> reader.read("long.hwpx", HwpxFixtures.withText("가".repeat(600_001))))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.TEXT_TOO_LONG);
+    }
+
+    @Test
+    @DisplayName("변환 결과 파일이 8MB를 넘으면 읽지 않고 거절한다")
+    void rejectsOversizedChildOutputWithoutReading() throws Exception {
+        UploadedFileReader big = new UploadedFileReader(BigOutputMain.class.getName(), Duration.ofSeconds(20), Duration.ofSeconds(1));
+
+        assertThatThrownBy(() -> big.read("big.pdf", PdfFixtures.pages("x")))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.TEXT_TOO_LONG);
+    }
+
+    @Test
     @DisplayName("시간 안에 끝나지 않는 변환은 프로세스를 끝내고 알린다")
     void killsChildOnTimeout() throws Exception {
         UploadedFileReader slow = new UploadedFileReader(SleepingMain.class.getName(), Duration.ofSeconds(2), Duration.ofSeconds(1));

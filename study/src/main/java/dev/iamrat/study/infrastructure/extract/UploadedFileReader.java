@@ -3,6 +3,7 @@ package dev.iamrat.study.infrastructure.extract;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.iamrat.core.global.exception.CustomException;
+import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.support.error.StudyErrorCode;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,12 +22,17 @@ import org.springframework.stereotype.Component;
  * 변환 프로세스는 힙 256MB와 30초로 묶는다. 넘으면 그 프로세스만 끝난다.
  * 압축 폭탄과 라이브러리의 무한 루프는 같은 JVM 안에서는 막을 수 없어서 이렇게 나눴다.
  * 외부 DTD·엔티티 접근도 그 JVM에서만 끈다.
+ * 60만 자를 넘는 글자는 이 JVM의 메모리에 올리기 전에 거절한다. 변환 프로세스가 거절하고, 결과 파일과 텍스트 파일은 크기로 먼저 본다.
  */
 @Slf4j
 @Component
 public class UploadedFileReader {
 
     static final long MAX_FILE_BYTES = 20L * 1024 * 1024;
+    // 60만 자를 JSON으로 쓰면 글자마다 많아야 6바이트(제어 문자를 이스케이프한 꼴)다. 놓친 것을 더해도 이 안에 든다.
+    static final long MAX_OUTPUT_BYTES = 8L * 1024 * 1024;
+    // UTF-8은 UTF-16 글자 하나에 많아야 3바이트, MS949는 2바이트다. BOM 3바이트를 더한 것보다 크면 풀지 않아도 60만 자를 넘는다.
+    private static final long MAX_TEXT_BYTES = 3L * StudySource.MAX_CONTENT_LENGTH + 3;
     // -XX:+ExitOnOutOfMemoryError로 끝난 JVM의 종료 코드.
     private static final int OUT_OF_MEMORY_EXIT = 3;
     private static final Set<String> CHILD_ENVIRONMENT = Set.of("LANG", "LC_ALL", "TZ");
@@ -54,6 +60,9 @@ public class UploadedFileReader {
         }
         FileFormat format = FileFormat.detect(filename, bytes);
         if (format == FileFormat.TEXT) {
+            if (bytes.length > MAX_TEXT_BYTES) {
+                throw new CustomException(StudyErrorCode.TEXT_TOO_LONG);
+            }
             return PlainText.read(bytes);
         }
         if (!acquire()) {
@@ -99,6 +108,10 @@ public class UploadedFileReader {
             if (process.exitValue() != 0) {
                 log.warn("file conversion process failed. format={}, exit={}", format, process.exitValue());
                 throw new CustomException(StudyErrorCode.UNREADABLE_FILE);
+            }
+            if (Files.size(output) > MAX_OUTPUT_BYTES) {
+                log.warn("file conversion output over limit. format={}, bytes={}", format, Files.size(output));
+                throw new CustomException(StudyErrorCode.TEXT_TOO_LONG);
             }
             return parse(format, Files.readAllBytes(output));
         } catch (IOException e) {
