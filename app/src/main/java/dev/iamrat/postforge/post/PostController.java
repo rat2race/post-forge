@@ -1,6 +1,8 @@
 package dev.iamrat.postforge.post;
 
 import dev.iamrat.postforge.common.PageResponse;
+import dev.iamrat.postforge.like.LikeResponse;
+import dev.iamrat.postforge.like.LikeService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PostController {
 
     private final PostService postService;
+    private final LikeService likeService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -59,6 +62,16 @@ public class PostController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long postId, @AuthenticationPrincipal Long accountId) {
         postService.delete(postId, accountId);
+    }
+
+    @PostMapping("/{postId}/like")
+    public LikeResponse like(@PathVariable Long postId, @AuthenticationPrincipal Long accountId) {
+        return likeService.likePost(postId, accountId);
+    }
+
+    @DeleteMapping("/{postId}/like")
+    public LikeResponse unlike(@PathVariable Long postId, @AuthenticationPrincipal Long accountId) {
+        return likeService.unlikePost(postId, accountId);
     }
 
     public record PostRequest(

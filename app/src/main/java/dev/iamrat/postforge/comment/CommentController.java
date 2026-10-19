@@ -1,6 +1,8 @@
 package dev.iamrat.postforge.comment;
 
 import dev.iamrat.postforge.common.PageResponse;
+import dev.iamrat.postforge.like.LikeResponse;
+import dev.iamrat.postforge.like.LikeService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class CommentController {
 
     private final CommentService commentService;
+    private final LikeService likeService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -64,6 +67,24 @@ public class CommentController {
         @AuthenticationPrincipal Long accountId
     ) {
         commentService.delete(postId, commentId, accountId);
+    }
+
+    @PostMapping("/{commentId}/like")
+    public LikeResponse like(
+        @PathVariable Long postId,
+        @PathVariable Long commentId,
+        @AuthenticationPrincipal Long accountId
+    ) {
+        return likeService.likeComment(postId, commentId, accountId);
+    }
+
+    @DeleteMapping("/{commentId}/like")
+    public LikeResponse unlike(
+        @PathVariable Long postId,
+        @PathVariable Long commentId,
+        @AuthenticationPrincipal Long accountId
+    ) {
+        return likeService.unlikeComment(postId, commentId, accountId);
     }
 
     /** 수정할 때 parentId는 무시한다. */

@@ -4,7 +4,10 @@ import dev.iamrat.postforge.auth.AccountService;
 import dev.iamrat.postforge.common.BusinessException;
 import dev.iamrat.postforge.common.ErrorCode;
 import dev.iamrat.postforge.common.PageResponse;
+import dev.iamrat.postforge.like.LikeService;
 import dev.iamrat.postforge.post.PostRepository;
+import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -20,6 +23,7 @@ public class CommentService {
     private final CommentRepository commentRepository;
     private final PostRepository postRepository;
     private final AccountService accountService;
+    private final LikeService likeService;
 
     @Transactional
     public CommentResponse create(Long postId, Long accountId, Long parentId, String content) {
@@ -34,11 +38,13 @@ public class CommentService {
         return CommentResponse.of(comment, false);
     }
 
-    // 없는 글이면 빈 페이지다. 글 존재 확인 쿼리를 따로 보내지 않는다.
+    // 없는 글이면 빈 페이지다. 글 존재 확인 쿼리를 따로 보내지 않는다. 좋아요 여부는 한 쪽 분량을 한 번에 묻는다.
     public PageResponse<CommentResponse> list(Long postId, Long accountId, int page, int size) {
         Page<Comment> comments = commentRepository.findByPostId(
             postId, PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt")));
-        return PageResponse.from(comments.map(comment -> CommentResponse.of(comment, false)));
+        List<Long> commentIds = comments.getContent().stream().map(Comment::getId).toList();
+        Set<Long> liked = likeService.likedCommentIds(commentIds, accountId);
+        return PageResponse.from(comments.map(comment -> CommentResponse.of(comment, liked.contains(comment.getId()))));
     }
 
     @Transactional
@@ -46,7 +52,8 @@ public class CommentService {
         Comment comment = getOwnedComment(postId, commentId, accountId);
         comment.update(content);
         commentRepository.flush();
-        return CommentResponse.of(comment, false);
+        boolean isLiked = likeService.likedCommentIds(List.of(commentId), accountId).contains(commentId);
+        return CommentResponse.of(comment, isLiked);
     }
 
     // 답글과 좋아요는 FK ON DELETE CASCADE로 DB가 함께 지운다.
