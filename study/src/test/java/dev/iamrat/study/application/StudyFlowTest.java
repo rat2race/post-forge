@@ -385,6 +385,16 @@ class StudyFlowTest {
     }
 
     @Test
+    @DisplayName("글자에 섞인 NUL 문자는 지우고 저장한다")
+    void stripsNulCharacters() {
+        Long sourceId = sources.create(me, "격리\u0000 수준", "커밋된\u0000 데이터만 읽는다");
+
+        StudySource saved = sourceRepository.findById(sourceId).orElseThrow();
+        assertThat(saved.getTitle()).isEqualTo("격리 수준");
+        assertThat(saved.getContent()).isEqualTo("커밋된 데이터만 읽는다");
+    }
+
+    @Test
     @DisplayName("변환하며 놓친 것은 줄마다 나뉘어 상세에 나온다")
     void extractionNotesAppearInDetail() {
         Long sourceId = sources.create(me, "변환 자료", CONTENT, List.of("그림 2개는 빠졌어요", "표 1개는 줄글로 풀렸어요"));

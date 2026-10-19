@@ -133,7 +133,9 @@ public class StudySourceService {
     Long create(Long ownerAccountId, String title, String content, List<String> notes) {
         ensureUploadAllowed(ownerAccountId);
         LocalDateTime now = now();
-        StudySource source = StudySource.create(ownerAccountId, title, content, joinNotes(notes), now);
+        // PostgreSQL은 글자 열에 NUL(U+0000)을 받지 않아 저장이 무결성 오류로 끝난다. 붙여넣기와 PDF의 매핑 없는 글자에서 온다.
+        StudySource source = StudySource.create(ownerAccountId, title.replace("\u0000", ""), content.replace("\u0000", ""),
+            joinNotes(notes), now);
         transactionTemplate.executeWithoutResult(status -> {
             sourceRepository.save(source);
             uploadRepository.save(StudyUpload.create(ownerAccountId, now));
