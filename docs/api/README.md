@@ -120,7 +120,7 @@
 
 | Endpoint | Auth | Parameters — 필요한 이유 | Success | Fail |
 | --- | --- | --- | --- | --- |
-| `POST /api/study/sources` | USER | body `SourceRequest` — 학습할 자료. 저장 직후 문제 생성을 비동기로 시작 | `201 IdResponse`; 상태는 `GENERATING` | `400 VALIDATION_ERROR`; 인증 `401/403` |
+| `POST /api/study/sources` | USER | body `SourceRequest` — 학습할 자료. 저장 직후 문제 생성을 비동기로 시작 | `201 IdResponse`; 상태는 `GENERATING` | `400 VALIDATION_ERROR`(60만 자 초과 포함); 오늘 20개를 이미 올림 `429 DAILY_UPLOAD_LIMIT`; 인증 `401/403` |
 | `GET /api/study/sources` | USER | 없음 | `200 List<SourceSummary>` 최신순 | 인증 `401/403` |
 | `GET /api/study/sources/{sourceId}` | USER | path `sourceId` | `200 SourceDetail`; 생성이 끝나면 `questionStatus=READY` | 남의 자료·없는 자료 `404 SOURCE_NOT_FOUND` |
 
@@ -129,7 +129,7 @@
 | DTO.field | 제약 | 필요한 이유 |
 | --- | --- | --- |
 | `SourceRequest.title` | 필수, 100자 이하 | 목록에 표시 |
-| `SourceRequest.content` | 필수, 20000자 이하 | 문제와 근거 검증의 원문. LLM에는 앞 4000자만 보낸다 |
+| `SourceRequest.content` | 필수, 600000자 이하 | 문제와 근거 검증의 원문. LLM에는 앞 4000자만 보낸다 |
 
 ### 응답 DTO
 
@@ -137,7 +137,7 @@
 | --- | --- |
 | `IdResponse` | `id` |
 | `SourceSummary` | `id`, `title`, `questionStatus`, `createdAt` |
-| `SourceDetail` | `id`, `title`, `content`, `questionStatus`, `draftedQuestionCount`(LLM이 낸 문제 초안 수), `discardedQuestionCount`(쓸 수 없어 버린 초안 수. 근거가 자료에 그대로 없거나 문제 500자·근거 1000자 상한을 넘은 것), `questions`, `emptyReason`(생성이 끝나 `READY`인데 문제가 0개일 때의 이유. 생성 중이거나 문제가 있으면 null), `createdAt` |
+| `SourceDetail` | `id`, `title`, `content`, `questionStatus`, `draftedQuestionCount`(LLM이 낸 문제 초안 수), `discardedQuestionCount`(쓸 수 없어 버린 초안 수. 근거가 자료에 그대로 없거나 문제 500자·근거 1000자 상한을 넘은 것), `extractionNotes`(파일에서 글자를 뽑으며 놓친 것, 한 줄에 하나. 붙여넣기는 빈 목록), `questions`, `emptyReason`(생성이 끝나 `READY`인데 문제가 0개일 때의 이유. 생성 중이거나 문제가 있으면 null), `createdAt` |
 | `QuestionView` | `id`, `question`, `evidence` |
 
 ### 규칙
@@ -146,6 +146,7 @@
 | --- | --- |
 | 문제 생성 | 자료 저장을 커밋한 뒤 메모리 실행기에서 LLM을 부른다. 근거가 자료에 그대로 없거나(공백·NFC 차이는 무시, 공백 정리 후 8자 이상) 길이 상한을 넘는 초안은 버리고 그 수를 남긴다. 남은 초안은 8개까지 저장한다. 초안이 0개면 `emptyReason`은 "AI가 응답하지 않았어요. 잠시 뒤 다시 올려 주세요."이고, 초안을 모두 버렸으면 버린 수를 알린다 |
 | 재시작 | 생성은 메모리 실행기에서 돌아 재시작하면 사라진다. 기동 직후 `GENERATING`에 머문 자료의 생성을 다시 맡긴다(인스턴스 하나 전제). 같은 자료의 생성이 두 번 돌아도 저장은 `GENERATING`일 때 한 번만 한다 |
+| 하루 상한 | 계정마다 오늘(Asia/Seoul) 만든 자료가 20개면 더 받지 않는다. 올릴 때마다 LLM을 한 번 부르기 때문이다. 세는 시점과 저장하는 시점 사이 경합으로 몇 개 넘을 수 있다 |
 
 ### 주요 enum
 

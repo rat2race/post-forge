@@ -177,7 +177,7 @@ class StudyFlowTest {
     @DisplayName("재시작으로 생성이 끊겨 GENERATING에 머문 자료는 기동 직후 다시 생성한다")
     void resumesStuckGenerationWhenApplicationIsReady() {
         assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터만 읽는다"));
-        Long sourceId = sourceRepository.save(StudySource.create(me, "끊긴 자료", CONTENT, NOW)).getId();
+        Long sourceId = sourceRepository.save(StudySource.create(me, "끊긴 자료", CONTENT, null, NOW)).getId();
         assertThat(sources.get(me, sourceId).questionStatus()).isEqualTo("GENERATING");
 
         context.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0], context, Duration.ZERO));
@@ -201,5 +201,37 @@ class StudyFlowTest {
 
         assertThat(sources.get(me, sourceId).questions()).extracting(QuestionView::question)
             .containsExactly("무엇을 읽나요?");
+    }
+
+    @Test
+    @DisplayName("계정마다 하루 20개까지 올릴 수 있고, 다음 날 다시 올릴 수 있다")
+    void dailyUploadLimitResetsNextDay() {
+        for (int i = 0; i < 20; i++) {
+            sources.create(me, "자료 " + i, CONTENT);
+        }
+
+        assertThatThrownBy(() -> sources.create(me, "21번째", CONTENT))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.DAILY_UPLOAD_LIMIT);
+
+        clock.advance(Duration.ofDays(1));
+        assertThat(sources.create(me, "다음 날", CONTENT)).isNotNull();
+    }
+
+    @Test
+    @DisplayName("60만 자를 넘는 자료는 받지 않는다")
+    void rejectsTooLongContent() {
+        assertThatThrownBy(() -> sources.create(me, "긴 자료", "가".repeat(600_001)))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.TEXT_TOO_LONG);
+    }
+
+    @Test
+    @DisplayName("변환하며 놓친 것은 줄마다 나뉘어 상세에 나온다")
+    void extractionNotesAppearInDetail() {
+        Long sourceId = sources.create(me, "변환 자료", CONTENT, List.of("그림 2개는 빠졌어요", "표 1개는 줄글로 풀렸어요"));
+
+        assertThat(sources.get(me, sourceId).extractionNotes())
+            .containsExactly("그림 2개는 빠졌어요", "표 1개는 줄글로 풀렸어요");
     }
 }

@@ -1,5 +1,6 @@
 package dev.iamrat.study.application;
 
+import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.core.study.QuestionDraft;
 import dev.iamrat.core.study.StudyAssistant;
 import dev.iamrat.study.domain.EvidenceVerifier;
@@ -7,6 +8,7 @@ import dev.iamrat.study.domain.StudyQuestion;
 import dev.iamrat.study.domain.StudyQuestionRepository;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.domain.StudySourceRepository;
+import dev.iamrat.study.support.error.StudyErrorCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,6 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class StudySourceService {
 
     private static final int QUESTION_LIMIT = 8;
+    static final int DAILY_UPLOAD_LIMIT = 20;
+    private static final int NOTES_MAX = 1000;
 
     public record SourceSummary(Long id, String title, String questionStatus, LocalDateTime createdAt) {
     }
@@ -35,6 +39,7 @@ public class StudySourceService {
         String questionStatus,
         int draftedQuestionCount,
         int discardedQuestionCount,
+        List<String> extractionNotes,
         List<QuestionView> questions,
         String emptyReason,
         LocalDateTime createdAt
@@ -67,14 +72,32 @@ public class StudySourceService {
         this.clock = clock;
     }
 
+    public Long create(Long ownerAccountId, String title, String content) {
+        return create(ownerAccountId, title, content, List.of());
+    }
+
     /**
      * 자료 저장은 바로 커밋하고, 느린 LLM 질문 생성은 뒤로 넘긴다.
      * 이 메서드에 트랜잭션을 걸면 생성 작업이 커밋 전 데이터를 못 볼 수 있다.
      */
-    public Long create(Long ownerAccountId, String title, String content) {
-        StudySource source = sourceRepository.save(StudySource.create(ownerAccountId, title, content, now()));
+    Long create(Long ownerAccountId, String title, String content, List<String> notes) {
+        ensureUploadAllowed(ownerAccountId);
+        StudySource source = sourceRepository.save(
+            StudySource.create(ownerAccountId, title, content, joinNotes(notes), now()));
         submit(source);
         return source.getId();
+    }
+
+    /**
+     * 계정마다 하루 20개까지 올린다. 올릴 때마다 LLM을 한 번 부르므로, 가입만 하면 끝없이 돌릴 수 있는 것을 막는다.
+     * ponytail: 세는 시점과 저장하는 시점 사이 경합으로 몇 개 넘을 수 있다. 정확해야 하면 계정 행 잠금이나 원자 카운터로 바꾼다.
+     */
+    void ensureUploadAllowed(Long ownerAccountId) {
+        LocalDateTime startOfToday = now().toLocalDate().atStartOfDay();
+        if (sourceRepository.countByOwnerAccountIdAndCreatedAtGreaterThanEqual(ownerAccountId, startOfToday)
+            >= DAILY_UPLOAD_LIMIT) {
+            throw new CustomException(StudyErrorCode.DAILY_UPLOAD_LIMIT);
+        }
     }
 
     /**
@@ -116,7 +139,7 @@ public class StudySourceService {
             .toList();
         return new SourceDetail(source.getId(), source.getTitle(), source.getContent(),
             source.getQuestionStatus().name(), source.getDraftedQuestionCount(), source.getDiscardedQuestionCount(),
-            questions, emptyReason(source, questions), source.getCreatedAt());
+            notesOf(source), questions, emptyReason(source, questions), source.getCreatedAt());
     }
 
     /** LLM 호출은 트랜잭션 밖에서 하고, 결과 저장만 짧은 트랜잭션으로 묶는다. */
@@ -155,6 +178,19 @@ public class StudySourceService {
         return draft.question() != null && !draft.question().isBlank() && draft.question().length() <= 500
             && draft.evidence() != null && draft.evidence().length() <= 1000
             && EvidenceVerifier.isQuoted(content, draft.evidence());
+    }
+
+    private static String joinNotes(List<String> notes) {
+        if (notes.isEmpty()) {
+            return null;
+        }
+        String joined = String.join("\n", notes);
+        return joined.length() <= NOTES_MAX ? joined : joined.substring(0, NOTES_MAX);
+    }
+
+    private static List<String> notesOf(StudySource source) {
+        String notes = source.getExtractionNotes();
+        return notes == null ? List.of() : List.of(notes.split("\n"));
     }
 
     private LocalDateTime now() {

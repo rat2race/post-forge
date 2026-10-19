@@ -5,6 +5,7 @@ import dev.iamrat.core.openapi.OpenApiSecurityPolicy;
 import dev.iamrat.study.application.StudySourceService;
 import dev.iamrat.study.application.StudySourceService.SourceDetail;
 import dev.iamrat.study.application.StudySourceService.SourceSummary;
+import dev.iamrat.study.domain.StudySource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -33,7 +34,7 @@ public class StudyController {
         @Size(max = 100, message = "제목은 100자 이하여야 합니다")
         String title,
         @NotBlank(message = "자료 내용은 필수입니다")
-        @Size(max = 20000, message = "자료는 20000자 이하여야 합니다")
+        @Size(max = StudySource.MAX_CONTENT_LENGTH, message = "자료는 60만 자 이하여야 합니다")
         String content
     ) {
     }

@@ -141,7 +141,7 @@ async function viewSources(){
   $('#app').innerHTML = `<form class="wform" id="srcForm">
       <label>새 자료</label>
       <input type="text" id="srcTitle" placeholder="제목 (예: 트랜잭션 격리 수준)" maxlength="100" required>
-      <textarea id="srcContent" rows="9" maxlength="20000" required placeholder="공부할 내용을 붙여넣으세요."></textarea>
+      <textarea id="srcContent" rows="9" maxlength="600000" required placeholder="공부할 내용을 붙여넣으세요."></textarea>
       <div class="row"><span class="spacer"></span><button class="btn primary" type="submit">올리기</button></div>
     </form>
     <h2 class="sect">내 자료</h2>
@@ -178,6 +178,7 @@ async function viewSource(id){
   $('#app').innerHTML = `<a class="back" href="#/">← 내 자료</a>
     <article class="post">
       <div class="badges" id="srcBadges"></div>
+      <p class="muted" id="srcNotes"></p>
       <h1>${esc(s.title)}</h1>
       <details><summary class="muted">원문 보기</summary><div class="source-body">${esc(s.content)}</div></details>
     </article>
@@ -195,6 +196,7 @@ async function viewSource(id){
   if (s.questionStatus === 'GENERATING') pollT = setTimeout(poll, 2000);
 }
 function render(s){
+  $('#srcNotes').textContent = s.extractionNotes.length ? '변환하면서 놓친 것: ' + s.extractionNotes.join(' · ') : '';
   $('#srcBadges').innerHTML = s.questionStatus === 'GENERATING'
     ? '<span class="badge cat">문제 만드는 중…</span>'
     : `<span class="badge cat">문제 ${s.questions.length}개</span>` + (s.discardedQuestionCount
