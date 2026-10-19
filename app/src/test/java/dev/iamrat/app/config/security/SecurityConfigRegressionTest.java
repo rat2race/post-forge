@@ -188,6 +188,13 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
+    @DisplayName("첫 화면(/)은 로그인 전에도 열린다")
+    void landingPage_isPublic() throws Exception {
+        mockMvc.perform(get("/"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("학습 화면은 로그인 전에도 열린다")
     void studyPage_isPublic() throws Exception {
         mockMvc.perform(get("/index.html"))

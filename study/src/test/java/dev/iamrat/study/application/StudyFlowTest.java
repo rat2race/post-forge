@@ -32,6 +32,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -204,9 +206,27 @@ class StudyFlowTest {
 
         Long sourceId = sources.create(me, "긴 자료", content);
 
-        assertThat(assistant.lastContent).hasSizeLessThanOrEqualTo(4_000);
+        assertThat(assistant.lastContent).hasSizeLessThanOrEqualTo(4_000).doesNotContain(tail);
         assertThat(questionRepository.findBySourceIdOrderById(sourceId))
             .extracting(StudyQuestion::getAnswer).containsExactly("여기");
+    }
+
+    @Test
+    @DisplayName("쓸 수 있는 초안이 8개를 넘어도 문제는 8개만 저장한다")
+    void savesAtMostEightQuestions() {
+        String content = IntStream.rangeClosed(1, 9)
+            .mapToObj(i -> "항목 " + i + "번의 정답 용어는 용어" + i + "이다.")
+            .collect(Collectors.joining("\n"));
+        assistant.drafts = IntStream.rangeClosed(1, 9)
+            .mapToObj(i -> new QuestionDraft("항목 " + i + "번의 정답 용어는?", "용어" + i, "항목 " + i + "번의 정답 용어는 용어" + i + "이다."))
+            .toList();
+
+        Long sourceId = sources.create(me, "아홉 항목", content);
+
+        SourceDetail detail = sources.get(me, sourceId);
+        assertThat(detail.questions()).hasSize(8);
+        assertThat(detail.draftedQuestionCount()).isEqualTo(9);
+        assertThat(detail.discardedQuestionCount()).isZero();
     }
 
     @Test

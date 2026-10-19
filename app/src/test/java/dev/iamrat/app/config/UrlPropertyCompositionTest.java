@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -34,6 +35,13 @@ class UrlPropertyCompositionTest {
         assertThat(environment.getProperty("app.email.verification-base-url"))
             .as("이메일 인증 링크가 프론트 도메인 밖으로 나가면 메일 링크가 깨진다")
             .startsWith(frontend);
+    }
+
+    @Test
+    @DisplayName("이메일 인증 링크는 앱에 들어 있는 인증 화면(/verify-email.html)을 연다")
+    void verificationLinkOpensBundledVerifyPage() {
+        assertThat(environment.getProperty("app.email.verification-base-url")).endsWith("/verify-email.html");
+        assertThat(new ClassPathResource("static/verify-email.html").exists()).isTrue();
     }
 
     @Test

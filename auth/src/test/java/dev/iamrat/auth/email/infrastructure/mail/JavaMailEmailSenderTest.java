@@ -37,7 +37,7 @@ class JavaMailEmailSenderTest {
     @DisplayName("인증 메일은 설정된 발신자와 인증 URL을 사용해 발송한다")
     void sendVerificationEmail_usesSenderAndVerificationUrl() throws Exception {
         EmailVerificationProperties emailVerificationProperties = new EmailVerificationProperties();
-        emailVerificationProperties.setVerificationBaseUrl("https://front.example/email/verify");
+        emailVerificationProperties.setVerificationBaseUrl("https://front.example/verify-email.html");
         MailSenderProperties mailSenderProperties = new MailSenderProperties();
         mailSenderProperties.setUsername("noreply@example.com");
         JavaMailEmailSender emailSender = new JavaMailEmailSender(
@@ -58,14 +58,14 @@ class JavaMailEmailSenderTest {
         InternetAddress recipient = (InternetAddress) message.getAllRecipients()[0];
         assertThat(recipient.getAddress()).isEqualTo("tester@example.com");
         assertThat(messageContent(message))
-            .contains("https://front.example/email/verify?token=email-token");
+            .contains("https://front.example/verify-email.html?token=email-token");
     }
 
     @Test
     @DisplayName("메일 발송 로그에는 수신자 주소와 일회용 인증 토큰을 남기지 않는다")
     void sendVerificationEmail_doesNotLogRecipientOrToken(CapturedOutput output) {
         EmailVerificationProperties emailVerificationProperties = new EmailVerificationProperties();
-        emailVerificationProperties.setVerificationBaseUrl("https://front.example/email/verify");
+        emailVerificationProperties.setVerificationBaseUrl("https://front.example/verify-email.html");
         MailSenderProperties mailSenderProperties = new MailSenderProperties();
         mailSenderProperties.setUsername("noreply@example.com");
         JavaMailEmailSender emailSender = new JavaMailEmailSender(mailSender, emailVerificationProperties, mailSenderProperties);
@@ -110,7 +110,7 @@ class JavaMailEmailSenderTest {
 
     private JavaMailEmailSender sender() {
         EmailVerificationProperties emailVerificationProperties = new EmailVerificationProperties();
-        emailVerificationProperties.setVerificationBaseUrl("https://front.example/email/verify");
+        emailVerificationProperties.setVerificationBaseUrl("https://front.example/verify-email.html");
         MailSenderProperties mailSenderProperties = new MailSenderProperties();
         mailSenderProperties.setUsername("noreply@example.com");
         return new JavaMailEmailSender(mailSender, emailVerificationProperties, mailSenderProperties);

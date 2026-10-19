@@ -53,9 +53,33 @@ class QuestionDraftRulesTest {
     @DisplayName("비었거나 길이 상한을 넘으면 버린다")
     void dropsBlankOrTooLong() {
         assertThat(QuestionDraftRules.isUsable(CONTENT, new QuestionDraft("무엇으로 읽나요?", " ", EVIDENCE))).isFalse();
+        // NBSP는 String.isBlank가 공백으로 보지 않는다.
+        assertThat(QuestionDraftRules.isUsable(CONTENT, new QuestionDraft("무엇으로 읽나요?", " ", EVIDENCE))).isFalse();
         assertThat(QuestionDraftRules.isUsable(CONTENT, new QuestionDraft("무엇으로 읽나요?", null, EVIDENCE))).isFalse();
         assertThat(QuestionDraftRules.isUsable(CONTENT, new QuestionDraft(" ", "MVCC 스냅샷", EVIDENCE))).isFalse();
         assertThat(QuestionDraftRules.isUsable(CONTENT, new QuestionDraft("가".repeat(501), "MVCC 스냅샷", EVIDENCE))).isFalse();
-        assertThat(QuestionDraftRules.isUsable(CONTENT, new QuestionDraft("무엇으로 읽나요?", "가".repeat(101), EVIDENCE))).isFalse();
+    }
+
+    @Test
+    @DisplayName("정답은 근거 안에 그대로 있어도 100자를 넘으면 버린다")
+    void dropsAnswerOverLimitEvenWhenInEvidence() {
+        String evidence = "이 문장의 정답 용어는 " + "x".repeat(101) + "이다.";
+        String content = evidence + "\n";
+
+        assertThat(QuestionDraftRules.isUsable(content,
+            new QuestionDraft("정답 용어는 무엇인가요?", "x".repeat(100), evidence))).isTrue();
+        assertThat(QuestionDraftRules.isUsable(content,
+            new QuestionDraft("정답 용어는 무엇인가요?", "x".repeat(101), evidence))).isFalse();
+    }
+
+    @Test
+    @DisplayName("근거는 문서에 그대로 있어도 1000자를 넘으면 버린다")
+    void dropsEvidenceOverLimitEvenWhenInContent() {
+        String head = "MVCC 스냅샷으로 읽는다. ";
+        String evidence = head + "가".repeat(1000 - head.length());
+        String content = evidence + "가\n";
+
+        assertThat(QuestionDraftRules.isUsable(content, new QuestionDraft("무엇으로 읽나요?", "MVCC 스냅샷", evidence))).isTrue();
+        assertThat(QuestionDraftRules.isUsable(content, new QuestionDraft("무엇으로 읽나요?", "MVCC 스냅샷", evidence + "가"))).isFalse();
     }
 }
