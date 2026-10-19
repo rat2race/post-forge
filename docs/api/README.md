@@ -52,3 +52,19 @@
 |---|---|
 | `/actuator/health` | PUBLIC |
 | `/actuator/prometheus` | Basic 인증(`MONITORING_USERNAME`, `MONITORING_PASSWORD`) |
+
+## Posts
+
+| method | path | 인증 | 요청 | 성공 응답 |
+|---|---|---|---|---|
+| POST | `/api/posts` | USER | `{title, content}` | `201 PostResponse` |
+| GET | `/api/posts?keyword=&page=0&size=20` | PUBLIC | | `200 PageResponse<PostSummary>` |
+| GET | `/api/posts/{postId}` | PUBLIC | | `200 PostResponse` |
+| PUT | `/api/posts/{postId}` | USER, 작성자 | `{title, content}` | `200 PostResponse` |
+| DELETE | `/api/posts/{postId}` | USER, 작성자 | | `204` |
+
+- `title` 2-100자, `content` 10-10000자.
+- 목록은 최신순(`createdAt` 내림차순) 고정이다. `keyword`가 있으면 제목이나 본문에 그 문자열이 들어간 글만 대소문자 구분 없이 고른다.
+- `PostSummary`: `id, title, nickname, views, likeCount, commentCount, createdAt`. 본문은 싣지 않는다.
+- `PostResponse`: `id, accountId, nickname, title, content, views, likeCount, isLiked, createdAt, modifiedAt`.
+- 남의 글을 고치거나 지우면 `403 FORBIDDEN`. 글을 지우면 댓글과 좋아요도 함께 지워진다.

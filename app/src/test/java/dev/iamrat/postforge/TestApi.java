@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -71,5 +72,18 @@ public class TestApi {
         String name = uniqueName();
         register(name, name).andExpect(status().isCreated());
         return login(name, PASSWORD);
+    }
+
+    public long createPost(String token) throws Exception {
+        return createPost(token, "테스트 제목", "테스트 본문입니다. 열 글자를 넘깁니다.");
+    }
+
+    public long createPost(String token, String title, String content) throws Exception {
+        ResultActions result = mockMvc.perform(post("/api/posts")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json("title", title, "content", content)))
+            .andExpect(status().isCreated());
+        return ((Number) read(result, "$.id")).longValue();
     }
 }
