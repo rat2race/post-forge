@@ -38,13 +38,14 @@ class StudyAssistantServiceTest {
     }
 
     @Test
-    @DisplayName("긴 자료는 앞부분만 모델에 보낸다")
-    void clipsLongContentBeforeSending() {
+    @DisplayName("자료를 줄이는 일은 study가 맡으므로 받은 글자를 그대로 보낸다")
+    void sendsContentAsGiven() {
         model.response = "[]";
+        String content = "가".repeat(6_000);
 
-        assistant.draftQuestions("가".repeat(20_000), 3);
+        assistant.draftQuestions(content, 3);
 
-        assertThat(model.lastUserPrompt).hasSizeLessThan(5_000);
+        assertThat(model.lastUserPrompt).isEqualTo("[자료]\n" + content);
     }
 
     private static class FakeTextGenerationClient implements TextGenerationClient {

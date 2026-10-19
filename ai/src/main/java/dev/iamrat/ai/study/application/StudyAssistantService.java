@@ -16,7 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
- * 학습 자료로 질문 초안을 만든다.
+ * 학습 자료로 질문 초안을 만든다. 보낼 글자의 크기는 호출하는 쪽(study의 ExcerptPicker)이 정한다.
  * 근거 검증은 하지 않는다. 그 판단은 study 모듈이 결정적으로 한다.
  */
 @Slf4j
@@ -26,9 +26,6 @@ public class StudyAssistantService implements StudyAssistant {
 
     private static final String QUESTION_PROMPT_PATH = "prompts/study-question-system.md";
     private static final ObjectMapper JSON = new ObjectMapper();
-    // ponytail: 자료 앞부분만 보낸다. 로컬 8B 모델의 문맥과 응답 시간 안에 두려는 상한이며,
-    // 긴 자료 전체에서 문제를 내려면 문단 묶음 단위로 나눠 여러 번 요청한다.
-    private static final int CONTENT_LIMIT = 4_000;
 
     private final TextGenerationClient textGenerationClient;
     private final PromptResourceLoader promptResourceLoader;
@@ -37,14 +34,10 @@ public class StudyAssistantService implements StudyAssistant {
     public List<QuestionDraft> draftQuestions(String content, int limit) {
         String response = textGenerationClient.generate(
             promptResourceLoader.render(QUESTION_PROMPT_PATH, Map.of("limit", String.valueOf(limit))),
-            "[자료]\n" + clip(content)
+            "[자료]\n" + content
         );
         return parseArray(response, node -> new QuestionDraft(
             text(node, "question"), text(node, "answer"), text(node, "evidence")));
-    }
-
-    private static String clip(String content) {
-        return content.length() <= CONTENT_LIMIT ? content : content.substring(0, CONTENT_LIMIT);
     }
 
     /** 모델이 코드 블록이나 군말을 붙여도 처음 '['부터 마지막 ']'까지를 JSON 배열로 읽는다. */

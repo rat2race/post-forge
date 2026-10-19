@@ -178,6 +178,19 @@ class StudyFlowTest {
     }
 
     @Test
+    @DisplayName("긴 자료는 4000자 안으로 골라서 LLM에 보내고, 근거 검증은 원문 전체로 한다")
+    void longSourceSendsPickedTextButVerifiesAgainstWholeContent() {
+        String tail = "맨 끝 문단의 핵심 문장은 여기에 있다.";
+        String content = "앞부분 문장이 길게 이어진다.\n".repeat(600) + tail + "\n";
+        assistant.drafts = List.of(new QuestionDraft("맨 끝 문단의 핵심 문장은 어디에 있나요?", "여기", tail));
+
+        Long sourceId = sources.create(me, "긴 자료", content);
+
+        assertThat(assistant.lastContent).hasSizeLessThanOrEqualTo(4_000);
+        assertThat(sources.get(me, sourceId).questions()).extracting(QuestionView::answer).containsExactly("여기");
+    }
+
+    @Test
     @DisplayName("재시작으로 생성이 끊겨 GENERATING에 머문 자료는 기동 직후 다시 생성한다")
     void resumesStuckGenerationWhenApplicationIsReady() {
         assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터", "커밋된 데이터만 읽는다"));

@@ -8,9 +8,11 @@ import java.util.List;
 class FakeStudyAssistant implements StudyAssistant {
 
     List<QuestionDraft> drafts = List.of();
+    String lastContent;
 
     @Override
     public List<QuestionDraft> draftQuestions(String content, int limit) {
+        lastContent = content;
         return drafts;
     }
 }

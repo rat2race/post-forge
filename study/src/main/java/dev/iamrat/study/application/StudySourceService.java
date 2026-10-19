@@ -3,6 +3,7 @@ package dev.iamrat.study.application;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.core.study.QuestionDraft;
 import dev.iamrat.core.study.StudyAssistant;
+import dev.iamrat.study.domain.ExcerptPicker;
 import dev.iamrat.study.domain.QuestionDraftRules;
 import dev.iamrat.study.domain.StudyQuestion;
 import dev.iamrat.study.domain.StudyQuestionRepository;
@@ -172,7 +173,7 @@ public class StudySourceService {
     /** LLM 호출은 트랜잭션 밖에서 하고, 결과 저장만 짧은 트랜잭션으로 묶는다. */
     private void generateQuestions(StudySource source) {
         String content = source.getContent();
-        List<QuestionDraft> drafts = studyAssistant.draftQuestions(content, QUESTION_LIMIT);
+        List<QuestionDraft> drafts = studyAssistant.draftQuestions(ExcerptPicker.pick(content), QUESTION_LIMIT);
         List<QuestionDraft> usable = drafts.stream().filter(draft -> QuestionDraftRules.isUsable(content, draft)).toList();
         LocalDateTime now = now();
 
