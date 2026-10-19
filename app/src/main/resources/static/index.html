@@ -77,6 +77,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 .8rem;font-size:1.05rem}
 #toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--ground);padding:.55rem 1.1rem;border-radius:4px;font-size:.85rem;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 #toast.show{opacity:1}
+input[type=email]{font-family:var(--sans);font-size:.9rem;border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:3px;padding:.55rem .7rem;width:100%}
+.dlgmsg{margin:0;font-size:.85rem;color:var(--ink-2)}
+.dlgmsg.bad{color:var(--warn)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 </head>
@@ -99,6 +102,25 @@ dialog h3{margin:0 0 .8rem;font-size:1.05rem}
     <button class="btn" type="button" onclick="loginDlg.close()">닫기</button>
   </form>
 </dialog>
+<dialog id="signupDlg">
+  <h3>회원가입</h3>
+  <form id="mailForm" class="stack">
+    <p class="muted" style="margin:0">1. 이메일로 받은 인증 링크를 눌러 주세요.</p>
+    <input type="email" id="suEmail" placeholder="이메일" autocomplete="email" required>
+    <button class="btn" type="submit">인증 메일 보내기</button>
+    <p class="dlgmsg" id="mailMsg" role="status"></p>
+  </form>
+  <form id="signupForm" class="stack" style="margin-top:1rem">
+    <p class="muted" style="margin:0">2. 링크를 누른 뒤 가입을 마쳐 주세요.</p>
+    <input type="email" id="suRegEmail" placeholder="인증한 이메일" autocomplete="email" required>
+    <input type="text" id="suUser" placeholder="아이디 (영문·숫자 4~20자)" autocomplete="username" required minlength="4" maxlength="20" pattern="[A-Za-z0-9]+">
+    <input type="password" id="suPass" placeholder="비밀번호 (8자 이상, 대·소문자·숫자·@$!%*?&)" autocomplete="new-password" required minlength="8">
+    <input type="text" id="suNick" placeholder="닉네임 (2~20자)" required minlength="2" maxlength="20">
+    <p class="dlgmsg" id="signupMsg" role="status"></p>
+    <button class="btn primary" type="submit">가입하기</button>
+    <button class="btn" type="button" onclick="signupDlg.close()">닫기</button>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 
 <script src="/auth.js"></script>
@@ -118,8 +140,9 @@ function renderAuth(){
     el.innerHTML = `<span class="me">${esc(meName()||'회원')}님</span><button class="btn" id="logoutBtn">로그아웃</button>`;
     $('#logoutBtn').onclick = () => logout();
   } else {
-    el.innerHTML = `<button class="btn primary" id="loginBtn">로그인</button>`;
-    $('#loginBtn').onclick = ()=>loginDlg.showModal();
+    el.innerHTML = `<button class="btn" id="signupBtn">가입</button><button class="btn primary" id="loginBtn">로그인</button>`;
+    $('#signupBtn').onclick = () => signupDlg.showModal();
+    $('#loginBtn').onclick = () => loginDlg.showModal();
   }
 }
 $('#loginForm').addEventListener('submit', async e=>{
@@ -128,6 +151,36 @@ $('#loginForm').addEventListener('submit', async e=>{
     await login($('#loginU').value, $('#loginP').value);
     loginDlg.close(); toast('로그인되었습니다');
   } catch(err){ toast(err.message); }
+});
+// 가입 창은 맨 위 계층이라 토스트를 가린다. 진행·오류는 창 안의 이 줄에 보이고, 토스트는 창이 닫힌 뒤의 일에만 쓴다.
+function dlgMsg(el, text, bad){
+  el.textContent = text;
+  el.classList.toggle('bad', !!bad);
+  if (text) el.scrollIntoView({ block: 'nearest' });
+}
+signupDlg.addEventListener('close', () => signupDlg.querySelectorAll('.dlgmsg').forEach(m => dlgMsg(m, '')));
+$('#mailForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#mailForm button'), msg = $('#mailMsg'), email = $('#suEmail').value;
+  btn.disabled = true; dlgMsg(msg, '인증 메일을 보내는 중…');
+  try {
+    await post('/api/auth/email/send', { email });
+    $('#suRegEmail').value = email;
+    dlgMsg(msg, '인증 메일을 보냈어요. 메일함을 확인해 주세요');
+  } catch(err){ dlgMsg(msg, err.message, true); }
+  btn.disabled = false;
+});
+$('#signupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#signupForm button[type=submit]'), msg = $('#signupMsg');
+  const username = $('#suUser').value, password = $('#suPass').value;
+  btn.disabled = true; dlgMsg(msg, '가입하는 중…');
+  try {
+    await post('/api/auth/register', { username, password, email: $('#suRegEmail').value, nickname: $('#suNick').value });
+    await login(username, password);
+    signupDlg.close(); toast('가입했어요');
+  } catch(err){ dlgMsg(msg, err.message, true); }
+  btn.disabled = false;
 });
 // 로그인·로그아웃이나 만료로 인증이 바뀌면 다시 그린다(auth.js).
 window.addEventListener('pf-auth', () => { renderAuth(); route(); });
@@ -138,6 +191,7 @@ function route(){
   clearTimeout(pollT);
   if (!token()) {
     $('#app').innerHTML = `<div class="empty">로그인하면 내가 올린 문서로 문제를 풀 수 있어요.<br><br>
+      <button class="btn" onclick="signupDlg.showModal()">가입</button>
       <button class="btn primary" onclick="loginDlg.showModal()">로그인</button></div>`;
     return;
   }

@@ -12,6 +12,7 @@ public class PostForgeAuthorizationRules {
             "/",
             "/index.html",
             "/auth.js",
+            "/verify-email.html",
             "/favicon.ico",
             "/v3/api-docs/**",
             "/swagger-ui.html",

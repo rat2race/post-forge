@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PostForge 이메일 인증</title>
+<style>
+:root{--ground:#f3f6f6;--surface:#ffffff;--ink:#10201f;--ink-2:#46585a;--rule:#d6dedf;--accent:#0d5c63;--accent-ink:#ffffff;
+  --sans:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo',system-ui,sans-serif}
+@media (prefers-color-scheme: dark){:root{--ground:#0d1415;--surface:#131c1d;--ink:#e5eded;--ink-2:#a1b3b3;--rule:#253334;--accent:#52b5bc;--accent-ink:#0d1415}}
+*{box-sizing:border-box}
+body{margin:0;padding:0 1rem;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:15.5px;line-height:1.65}
+main{max-width:30rem;margin:3rem auto;padding:1.4rem 1.5rem;background:var(--surface);border:1px solid var(--rule)}
+h1{font-size:1.2rem;margin:0 0 .6rem}
+p{color:var(--ink-2)}
+a.btn{display:inline-block;background:var(--accent);color:var(--accent-ink);padding:.4rem .9rem;border-radius:3px;text-decoration:none;font-size:.88rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>이메일 인증</h1>
+  <p id="msg">확인하는 중이에요…</p>
+  <a class="btn" href="/#/">학습 화면으로</a>
+</main>
+<script>
+'use strict';
+// 인증 메일의 링크가 여는 화면. 링크의 일회용 토큰을 서버에 넘기고 결과만 보여 준다.
+(async () => {
+  const msg = document.getElementById('msg');
+  const verificationToken = new URLSearchParams(location.search).get('token');
+  if (!verificationToken) { msg.textContent = '인증 링크가 올바르지 않아요. 메일의 링크를 다시 눌러 주세요.'; return; }
+  try {
+    const res = await fetch('/api/auth/email/verify?token=' + encodeURIComponent(verificationToken));
+    const body = await res.json().catch(() => ({}));
+    msg.textContent = res.ok
+      ? '이메일 인증이 끝났어요. 학습 화면으로 돌아가 가입을 마쳐 주세요.'
+      : (body.message || '인증하지 못했어요. 링크가 만료됐거나 이미 쓰였을 수 있어요.');
+  } catch (e) {
+    msg.textContent = '서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+  }
+})();
+</script>
+</body>
+</html>

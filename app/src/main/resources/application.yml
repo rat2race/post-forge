@@ -12,7 +12,7 @@ app:
   oauth2:
     redirect-url: ${app.url.frontend}/oauth2/callback
   email:
-    verification-base-url: ${app.url.frontend}/email/verify
+    verification-base-url: ${app.url.frontend}/verify-email.html
   llm:
     # 주소·모델에 기본값이 없다. 운영은 환경변수가 빠지면 기동에 실패하고, local 프로필만 Ollama 기본값을 덧댄다.
     provider: ${LLM_PROVIDER:ollama}

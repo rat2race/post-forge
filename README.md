@@ -96,6 +96,8 @@ docker compose --env-file .env.local -f docker-compose.local.yml up -d   # Postg
 엔티티와 스키마가 일치하는지만 검사합니다. 부팅 확인은 `curl localhost:8080/actuator/health`.
 인증 메일은 실제로 발송되지 않고 [Mailpit](http://localhost:8025)에 쌓입니다. 데모 계정은 `scripts/local-demo-seed.sql`로 넣습니다.
 
+가입은 화면의 "가입" 창에서 한다. 인증 메일의 링크는 `{APP_FRONTEND_BASE_URL}/verify-email.html?token=…`이고, 이 화면이 `GET /api/auth/email/verify`로 토큰을 확인한다. 학습 화면과 API가 같은 앱이므로 `APP_FRONTEND_BASE_URL`은 이 앱의 주소로 둔다.
+
 LLM은 로컬에서 Ollama를 직접 호출하고 운영에서는 OpenAI-compatible gateway를 거칩니다. 두 환경 모두 공용 주소
 `LLM_GATEWAY_BASE_URL`/`LLM_GATEWAY_TOKEN`과, 그보다 우선하는 개별 주소 `LLM_CHAT_BASE_URL`/`LLM_CHAT_API_KEY`로
 덮어쓸 수 있습니다. 운영은 기본값이 없어 `LLM_GATEWAY_BASE_URL`, `LLM_CHAT_MODEL`이 빠지면 기동에 실패합니다.
@@ -144,6 +146,8 @@ workflow_dispatch (release/postforge)
 ```
 
 파일 변환은 PDF·HWP·HWPX 업로드 하나마다 별도 JVM(`-Xmx256m`)을 잠깐 띄운다. 앱 컨테이너 메모리에는 앱 힙(`MaxRAMPercentage=75`) 밖으로 400MB 정도 여유를 둔다. 여유가 없으면 변환 중에 컨테이너가 메모리 제한에 걸린다.
+
+학습 앱은 `release/postforge`의 기술 블로그 앱과 DB를 따로 쓴다. `V0002`가 게시판 표를 지우므로 같은 DB를 쓰면 블로그 데이터가 사라진다. 운영 `APP_FRONTEND_BASE_URL`은 학습 앱 주소여야 인증 메일 링크가 열린다.
 
 ## 문서
 

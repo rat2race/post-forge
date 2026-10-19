@@ -196,6 +196,13 @@ class SecurityConfigRegressionTest {
     }
 
     @Test
+    @DisplayName("이메일 인증 화면은 로그인 전에도 열린다")
+    void verifyEmailPage_isPublic() throws Exception {
+        mockMvc.perform(get("/verify-email.html"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void grantAdminRole_rejectsAnonymousRequest() throws Exception {
         mockMvc.perform(put("/api/admin/accounts/2/roles/admin"))
             .andExpect(status().isUnauthorized());
