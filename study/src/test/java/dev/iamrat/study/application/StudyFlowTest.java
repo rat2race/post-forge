@@ -8,6 +8,8 @@ import dev.iamrat.core.study.QuestionDraft;
 import dev.iamrat.study.application.StudyPracticeService.AnswerResult;
 import dev.iamrat.study.application.StudySourceService.QuestionView;
 import dev.iamrat.study.application.StudySourceService.SourceDetail;
+import dev.iamrat.study.application.StudySourceService.SourceSummary;
+import dev.iamrat.study.domain.StudyQuestion;
 import dev.iamrat.study.domain.StudyQuestionRepository;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.domain.StudySourceRepository;
@@ -29,11 +31,14 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -107,7 +112,8 @@ class StudyFlowTest {
         assertThat(detail.discardedQuestionCount()).isEqualTo(1);
         assertThat(detail.questions()).extracting(QuestionView::question)
             .containsExactly("READ COMMITTED는 어떤 데이터를 읽나요?");
-        assertThat(detail.questions()).extracting(QuestionView::answer).containsExactly("커밋된 데이터");
+        assertThat(questionRepository.findBySourceIdOrderById(sourceId))
+            .extracting(StudyQuestion::getAnswer).containsExactly("커밋된 데이터");
     }
 
     @Test
@@ -194,7 +200,8 @@ class StudyFlowTest {
         Long sourceId = sources.create(me, "긴 자료", content);
 
         assertThat(assistant.lastContent).hasSizeLessThanOrEqualTo(4_000);
-        assertThat(sources.get(me, sourceId).questions()).extracting(QuestionView::answer).containsExactly("여기");
+        assertThat(questionRepository.findBySourceIdOrderById(sourceId))
+            .extracting(StudyQuestion::getAnswer).containsExactly("여기");
     }
 
     @Test
@@ -216,8 +223,7 @@ class StudyFlowTest {
     void duplicateGenerationJobsSaveQuestionsOnce() {
         assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터", "커밋된 데이터만 읽는다"));
         List<Runnable> queued = new ArrayList<>();
-        StudySourceService queuedSources = new StudySourceService(
-            sourceRepository, questionRepository, assistant, fileReader, transactionTemplate, queued::add, clock);
+        StudySourceService queuedSources = newQueuedService(queued);
         Long sourceId = queuedSources.create(me, "격리 수준", CONTENT);
         queuedSources.resumeGenerating();
 
@@ -267,7 +273,7 @@ class StudyFlowTest {
 
         SourceDetail detail = sources.get(me, sourceId);
         assertThat(detail.title()).isEqualTo("격리 수준");
-        assertThat(detail.content()).contains("커밋된 데이터만 읽는다");
+        assertThat(sourceRepository.findById(sourceId).orElseThrow().getContent()).contains("커밋된 데이터만 읽는다");
     }
 
     @Test
@@ -388,5 +394,89 @@ class StudyFlowTest {
         practice.answer(me, questionId, "커밋된 데이터");
 
         assertThat(assistant.calls).isEqualTo(before);
+    }
+
+    private static final QuestionDraft SNAPSHOT =
+        new QuestionDraft("문장마다 무엇을 새로 쓰나요?", "스냅샷", "문장마다 새 스냅샷을 쓴다");
+
+    @Test
+    @DisplayName("히스토리는 문서마다 문제 수, 못 맞힌 수, 그중 틀린 적 있는 수를 센다")
+    void historyCountsUnsolvedAndWrong() {
+        assistant.drafts = List.of(COMMITTED, SNAPSHOT);
+        Long sourceId = sources.create(me, "격리 수준", CONTENT);
+        Long first = firstQuestionId(sourceId);
+
+        practice.answer(me, first, "모든 데이터");
+        SourceSummary afterWrong = sources.list(me).get(0);
+        practice.answer(me, first, "커밋된 데이터");
+        SourceSummary afterRight = sources.list(me).get(0);
+
+        assertThat(afterWrong.questionCount()).isEqualTo(2);
+        assertThat(afterWrong.unsolvedCount()).isEqualTo(2);
+        assertThat(afterWrong.wrongCount()).isEqualTo(1);
+        assertThat(afterRight.unsolvedCount()).isEqualTo(1);
+        assertThat(afterRight.wrongCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("문제가 없는 문서도 히스토리에 0개로 나온다")
+    void historyShowsDocumentWithoutQuestions() {
+        sources.create(me, "메모", "짧은 메모");
+
+        assertThat(sources.list(me)).singleElement()
+            .satisfies(summary -> assertThat(summary.questionCount()).isZero());
+    }
+
+    @Test
+    @DisplayName("상세는 문제마다 풀었는지와 틀린 횟수만 주고, 정답과 근거는 주지 않는다")
+    void detailShowsSolveStateOnly() {
+        assistant.drafts = List.of(COMMITTED);
+        Long sourceId = sources.create(me, "격리 수준", CONTENT);
+        practice.answer(me, firstQuestionId(sourceId), "모든 데이터");
+
+        assertThat(sources.get(me, sourceId).questions()).singleElement()
+            .satisfies(view -> {
+                assertThat(view.solved()).isFalse();
+                assertThat(view.wrongCount()).isEqualTo(1);
+            });
+    }
+
+    @Test
+    @DisplayName("문서를 지우면 그 문제도 함께 지워지고, 남의 문서는 지울 수 없다")
+    void deleteRemovesDocumentAndQuestions() {
+        assistant.drafts = List.of(COMMITTED);
+        Long sourceId = sources.create(me, "격리 수준", CONTENT);
+        long other = ACCOUNTS.incrementAndGet();
+
+        assertThatThrownBy(() -> sources.delete(other, sourceId))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.SOURCE_NOT_FOUND);
+
+        sources.delete(me, sourceId);
+
+        assertThat(sourceRepository.findById(sourceId)).isEmpty();
+        assertThat(questionRepository.findBySourceIdOrderById(sourceId)).isEmpty();
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("생성 중에 문서를 지우면 생성 작업은 오류 없이 끝나고 문제를 남기지 않는다")
+    void deletingDuringGenerationEndsQuietly(CapturedOutput output) {
+        assistant.drafts = List.of(COMMITTED);
+        List<Runnable> queued = new ArrayList<>();
+        StudySourceService queuedSources = newQueuedService(queued);
+        Long sourceId = queuedSources.create(me, "격리 수준", CONTENT);
+
+        sources.delete(me, sourceId);
+        queued.forEach(Runnable::run);
+
+        // 생성 작업의 예외는 submit이 로그로 삼키므로, 오류 로그가 없어야 조용히 끝난 것이다.
+        assertThat(output.getAll()).doesNotContain("study question generation failed");
+        assertThat(questionRepository.findBySourceIdOrderById(sourceId)).isEmpty();
+    }
+
+    private StudySourceService newQueuedService(List<Runnable> queued) {
+        return new StudySourceService(
+            sourceRepository, questionRepository, assistant, fileReader, transactionTemplate, queued::add, clock);
     }
 }

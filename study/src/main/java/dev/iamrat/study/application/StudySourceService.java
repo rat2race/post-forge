@@ -9,12 +9,15 @@ import dev.iamrat.study.domain.StudyQuestion;
 import dev.iamrat.study.domain.StudyQuestionRepository;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.domain.StudySourceRepository;
+import dev.iamrat.study.domain.StudySourceRepository.Header;
 import dev.iamrat.study.infrastructure.extract.ExtractedText;
 import dev.iamrat.study.infrastructure.extract.UploadedFileReader;
 import dev.iamrat.study.support.error.StudyErrorCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -33,13 +36,20 @@ public class StudySourceService {
     private static final int NOTES_MAX = 1000;
     private static final int TITLE_MAX = 100;
 
-    public record SourceSummary(Long id, String title, String questionStatus, LocalDateTime createdAt) {
+    public record SourceSummary(
+        Long id,
+        String title,
+        String questionStatus,
+        int questionCount,
+        int unsolvedCount,
+        int wrongCount,
+        LocalDateTime createdAt
+    ) {
     }
 
     public record SourceDetail(
         Long id,
         String title,
-        String content,
         String questionStatus,
         int draftedQuestionCount,
         int discardedQuestionCount,
@@ -50,7 +60,8 @@ public class StudySourceService {
     ) {
     }
 
-    public record QuestionView(Long id, String question, String answer, String evidence) {
+    /** 정답과 근거는 답을 낸 뒤 채점 응답으로만 준다. */
+    public record QuestionView(Long id, String question, boolean solved, int wrongCount) {
     }
 
     private final StudySourceRepository sourceRepository;
@@ -152,10 +163,18 @@ public class StudySourceService {
 
     @Transactional(readOnly = true)
     public List<SourceSummary> list(Long ownerAccountId) {
-        return sourceRepository.findByOwnerAccountIdOrderByIdDesc(ownerAccountId).stream()
-            .map(source -> new SourceSummary(
-                source.getId(), source.getTitle(), source.getQuestionStatus().name(), source.getCreatedAt()))
-            .toList();
+        List<Header> owned = sourceRepository.findHeadersByOwnerAccountIdOrderByIdDesc(ownerAccountId);
+        Map<Long, long[]> counts = new HashMap<>();
+        if (!owned.isEmpty()) {
+            for (Object[] row : questionRepository.countsBySource(owned.stream().map(Header::getId).toList())) {
+                counts.put((Long) row[0], new long[] {(Long) row[1], (Long) row[2], (Long) row[3]});
+            }
+        }
+        return owned.stream().map(header -> {
+            long[] count = counts.getOrDefault(header.getId(), new long[3]);
+            return new SourceSummary(header.getId(), header.getTitle(), header.getQuestionStatus().name(),
+                (int) count[0], (int) count[1], (int) count[2], header.getCreatedAt());
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -163,11 +182,17 @@ public class StudySourceService {
         StudySource source = sourceRepository.getOwned(sourceId, ownerAccountId);
         List<QuestionView> questions = questionRepository.findBySourceIdOrderById(sourceId).stream()
             .map(question -> new QuestionView(
-                question.getId(), question.getQuestion(), question.getAnswer(), question.getEvidence()))
+                question.getId(), question.getQuestion(), question.isSolved(), question.getWrongCount()))
             .toList();
-        return new SourceDetail(source.getId(), source.getTitle(), source.getContent(),
-            source.getQuestionStatus().name(), source.getDraftedQuestionCount(), source.getDiscardedQuestionCount(),
-            notesOf(source), questions, emptyReason(source, questions), source.getCreatedAt());
+        return new SourceDetail(source.getId(), source.getTitle(), source.getQuestionStatus().name(),
+            source.getDraftedQuestionCount(), source.getDiscardedQuestionCount(), notesOf(source),
+            questions, emptyReason(source, questions), source.getCreatedAt());
+    }
+
+    /** 문제는 외래 키(ON DELETE CASCADE)가 함께 지운다. 남의 문서는 404다. */
+    @Transactional
+    public void delete(Long ownerAccountId, Long sourceId) {
+        sourceRepository.delete(sourceRepository.getOwned(sourceId, ownerAccountId));
     }
 
     /** LLM 호출은 트랜잭션 밖에서 하고, 결과 저장만 짧은 트랜잭션으로 묶는다. */
@@ -179,8 +204,9 @@ public class StudySourceService {
 
         transactionTemplate.executeWithoutResult(status -> {
             // 원래 작업과 기동 직후 복구가 같은 자료를 함께 맡을 수 있다. 동시에 돌면 @Version이, 차례로 돌면 이 검사가 두 번째 저장을 막는다.
-            StudySource managed = sourceRepository.findById(source.getId()).orElseThrow();
-            if (managed.getQuestionStatus() != StudySource.QuestionStatus.GENERATING) {
+            // 생성 중에 지워진 자료는 저장할 곳이 없으니 조용히 끝낸다.
+            StudySource managed = sourceRepository.findById(source.getId()).orElse(null);
+            if (managed == null || managed.getQuestionStatus() != StudySource.QuestionStatus.GENERATING) {
                 return;
             }
             usable.stream().limit(QUESTION_LIMIT).forEach(draft -> questionRepository.save(

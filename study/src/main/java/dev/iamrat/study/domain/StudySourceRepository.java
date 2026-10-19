@@ -9,9 +9,17 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface StudySourceRepository extends JpaRepository<StudySource, Long> {
 
+    /** 히스토리 목록용 네 열. 문서마다 최대 60만 자인 본문을 읽지 않는다. */
+    interface Header {
+        Long getId();
+        String getTitle();
+        StudySource.QuestionStatus getQuestionStatus();
+        LocalDateTime getCreatedAt();
+    }
+
     Optional<StudySource> findByIdAndOwnerAccountId(Long id, Long ownerAccountId);
 
-    List<StudySource> findByOwnerAccountIdOrderByIdDesc(Long ownerAccountId);
+    List<Header> findHeadersByOwnerAccountIdOrderByIdDesc(Long ownerAccountId);
 
     List<StudySource> findByQuestionStatus(StudySource.QuestionStatus questionStatus);
 

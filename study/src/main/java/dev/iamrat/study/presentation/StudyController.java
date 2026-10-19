@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -82,6 +83,12 @@ public class StudyController {
     @GetMapping("/sources/{sourceId:\\d+}")
     public SourceDetail getSource(@PathVariable Long sourceId, @AuthenticationPrincipal UserPrincipal user) {
         return sourceService.get(user.getAccountId(), sourceId);
+    }
+
+    @DeleteMapping("/sources/{sourceId:\\d+}")
+    public ResponseEntity<Void> deleteSource(@PathVariable Long sourceId, @AuthenticationPrincipal UserPrincipal user) {
+        sourceService.delete(user.getAccountId(), sourceId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/questions/{questionId:\\d+}/answers")
