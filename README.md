@@ -14,6 +14,7 @@ Gradle 모듈 하나(`app`)에 기능 패키지를 한 층으로 둔다. 요청�
 | --- | --- |
 | Runtime | Java 21, Spring Boot 3.5.14, Gradle 8.14.3 |
 | Data | PostgreSQL 18, Spring Data JPA, Flyway |
+| Security | Spring Security, JWT(access token 하나) |
 | Test | JUnit 5, Spring Boot Test, Testcontainers |
 | Operations | Docker Compose, GitHub Actions, Actuator Prometheus, Grafana, k6 |
 

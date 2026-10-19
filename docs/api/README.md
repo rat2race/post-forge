@@ -33,3 +33,22 @@
 목록은 `page`(0부터)와 `size`를 받는다. 음수 `page`는 0으로, `size`는 1~100으로 맞춘다. 정렬은 엔드포인트마다 고정이고 `sort`는 받지 않는다.
 
 `PageResponse`: `content`, `page`, `size`, `totalElements`, `totalPages`, `numberOfElements`, `first`, `last`, `empty`.
+
+## Auth
+
+| method | path | 인증 | 요청 | 성공 응답 |
+|---|---|---|---|---|
+| POST | `/api/auth/register` | PUBLIC | `{username, password, nickname}` | `201 {accountId}` |
+| POST | `/api/auth/login` | PUBLIC | `{username, password}` | `200 {accessToken}` |
+
+- `username`: 영문·숫자 4-20자. `password`: 8-64자, 영문 대소문자·숫자·특수문자(`@$!%*?&`)만 쓰고 각각 하나 이상. `nickname`: 한글·영문·숫자·밑줄 2-20자.
+- 아이디·닉네임이 이미 있으면 `409 DUPLICATE_USERNAME`·`DUPLICATE_NICKNAME`. 같은 값으로 동시에 가입하면 늦은 쪽이 `409 CONFLICT`.
+- 로그인 실패는 아이디가 없든 비밀번호가 틀리든 `401 INVALID_CREDENTIALS`.
+- access token 하나만 발급한다. 만료는 `jwt.access-token-validity`(기본 12시간)다. 로그아웃은 클라이언트가 토큰을 버리는 것이고, 서버에는 세션도 토큰 저장소도 없다.
+
+## 운영
+
+| path | 인증 |
+|---|---|
+| `/actuator/health` | PUBLIC |
+| `/actuator/prometheus` | Basic 인증(`MONITORING_USERNAME`, `MONITORING_PASSWORD`) |

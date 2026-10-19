@@ -10,6 +10,7 @@ Gradle 모듈은 `app` 하나다. `dev.iamrat.postforge` 아래 기능 패키지
 
 | 패키지 | 책임 |
 |------|------|
+| `auth` | 가입, 로그인(access token 하나), JWT 필터, 보안 설정 |
 | `common` | 오류 코드, 전역 예외 처리, 페이지 응답 |
 
 ## 작업 규칙
