@@ -2,6 +2,8 @@ package dev.iamrat.study.presentation;
 
 import dev.iamrat.core.account.UserPrincipal;
 import dev.iamrat.core.openapi.OpenApiSecurityPolicy;
+import dev.iamrat.study.application.StudyPracticeService;
+import dev.iamrat.study.application.StudyPracticeService.AnswerResult;
 import dev.iamrat.study.application.StudySourceService;
 import dev.iamrat.study.application.StudySourceService.SourceDetail;
 import dev.iamrat.study.application.StudySourceService.SourceSummary;
@@ -32,6 +34,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class StudyController {
 
     private final StudySourceService sourceService;
+    private final StudyPracticeService practiceService;
 
     public record SourceRequest(
         @NotBlank(message = "제목은 필수입니다")
@@ -40,6 +43,12 @@ public class StudyController {
         @NotBlank(message = "자료 내용은 필수입니다")
         @Size(max = StudySource.MAX_CONTENT_LENGTH, message = "자료는 60만 자 이하여야 합니다")
         String content
+    ) {
+    }
+
+    public record AnswerRequest(
+        @Size(max = 200, message = "답은 200자 이하여야 합니다")
+        String answer
     ) {
     }
 
@@ -73,5 +82,14 @@ public class StudyController {
     @GetMapping("/sources/{sourceId:\\d+}")
     public SourceDetail getSource(@PathVariable Long sourceId, @AuthenticationPrincipal UserPrincipal user) {
         return sourceService.get(user.getAccountId(), sourceId);
+    }
+
+    @PostMapping("/questions/{questionId:\\d+}/answers")
+    public AnswerResult answer(
+        @PathVariable Long questionId,
+        @RequestBody @Valid AnswerRequest request,
+        @AuthenticationPrincipal UserPrincipal user
+    ) {
+        return practiceService.answer(user.getAccountId(), questionId, request.answer());
     }
 }

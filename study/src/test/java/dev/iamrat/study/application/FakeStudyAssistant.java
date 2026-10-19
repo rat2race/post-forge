@@ -9,9 +9,12 @@ class FakeStudyAssistant implements StudyAssistant {
 
     List<QuestionDraft> drafts = List.of();
     String lastContent;
+    // 풀기·히스토리 경로에 LLM 호출이 섞이지 않았는지 세기 위한 수.
+    int calls;
 
     @Override
     public List<QuestionDraft> draftQuestions(String content, int limit) {
+        calls++;
         lastContent = content;
         return drafts;
     }

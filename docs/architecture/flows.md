@@ -44,6 +44,7 @@ Redis key 소유권은 [DB Schema Ownership](../database/schema-ownership.md#non
                                      -> (PDF·HWP·HWPX) 변환 프로세스(별도 JVM, 256MB·30초) -> 글자 + 놓친 것
 자료 업로드(커밋) -> 메모리 실행기: LLM 문제·정답·근거 초안 -> 남기는 조건 검사 -> 문제 저장 + READY
                                     (초안 없음·전부 버림) -> 문제 0개 + 이유
+풀기: 답 -> 정답 용어 비교(AnswerMatcher) -> 맞힘(solved) / 틀림(wrong_count+1)   (LLM 없음)
 ```
 
 - LLM에 보낼 글자는 study의 `ExcerptPicker`가 고른다. 4000자 이하면 그대로, 길면 문서 전체에서 8구간을 떼어 잇는다. 교재 앞부분(목차·머리말)만 보내지 않기 위해서다. ai 모듈은 받은 글자를 그대로 보낸다.
@@ -54,3 +55,4 @@ Redis key 소유권은 [DB Schema Ownership](../database/schema-ownership.md#non
   - 원래 작업과 복구가 겹쳐도 `StudySource`의 `@Version`과 상태 검사 덕분에 저장은 한 번만 된다.
   - 인스턴스 하나를 전제한다. 여럿이면 DB 작업 큐로 옮긴다.
 - 파일 변환을 별도 JVM으로 나눈 이유: PDFBox의 메모리 설정은 스트림 디코딩에 걸리지 않고, hwplib은 깨진 레코드에서 끝나지 않을 수 있다. 같은 JVM 안에서는 압축 폭탄과 무한 루프를 멈출 수 없다. 변환 프로세스는 힙 256MB와 30초로 묶고, 외부 DTD·엔티티 접근을 끄고, 앱 환경변수(DB·JWT 비밀값)를 넘기지 않는다. 변환은 서버 전체에서 한 번에 하나다(인스턴스 하나 전제).
+- 풀기는 `StudyPracticeService`가 맡는다. 이 서비스는 `StudyAssistant`를 갖지 않아 LLM을 부를 수 없다. 같은 문제의 동시 제출은 `StudyQuestion`의 `@Version`으로 한 번만 반영하고, 이미 맞힌 문제는 `409 ALREADY_SOLVED`로 거절한다.

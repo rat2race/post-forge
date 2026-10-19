@@ -20,7 +20,9 @@ public enum StudyErrorCode implements ErrorCode {
     CONVERSION_TIMEOUT(HttpStatus.UNPROCESSABLE_ENTITY, "변환이 30초를 넘어 멈췄어요. 쪽수를 줄이거나 텍스트 붙여넣기를 써 주세요"),
     CONVERSION_MEMORY_LIMIT(HttpStatus.UNPROCESSABLE_ENTITY, "파일을 풀어 보니 너무 커서 멈췄어요. 텍스트 붙여넣기를 써 주세요"),
     CONVERSION_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "다른 파일을 변환하는 중이에요. 잠시 뒤 다시 올려 주세요"),
-    NO_TEXT_FOUND(HttpStatus.UNPROCESSABLE_ENTITY, "파일에서 글자를 찾지 못했어요. 스캔한 이미지라면 글자를 읽을 수 없어요");
+    NO_TEXT_FOUND(HttpStatus.UNPROCESSABLE_ENTITY, "파일에서 글자를 찾지 못했어요. 스캔한 이미지라면 글자를 읽을 수 없어요"),
+    QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "문제를 찾을 수 없습니다"),
+    ALREADY_SOLVED(HttpStatus.CONFLICT, "이미 맞힌 문제예요");
 
     private final HttpStatus httpStatus;
     private final String message;

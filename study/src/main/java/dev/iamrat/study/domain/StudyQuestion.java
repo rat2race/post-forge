@@ -39,7 +39,14 @@ public class StudyQuestion {
     @Column(nullable = false, length = 1000)
     private String evidence;
 
-    // 같은 행을 동시에 고치면 늦게 커밋하는 쪽이 실패한다.
+    // 맞히면 true. 못 맞힌 문제는 맞힐 때까지 복습하기에 남는다.
+    @Column(nullable = false)
+    private boolean solved;
+
+    @Column(nullable = false)
+    private int wrongCount;
+
+    // 같은 문제를 동시에 두 번 제출하면 늦게 커밋하는 쪽이 실패한다.
     @Version
     @Column(nullable = false)
     private Long version;
@@ -62,5 +69,19 @@ public class StudyQuestion {
         created.evidence = evidence;
         created.createdAt = now;
         return created;
+    }
+
+    /** 정답 용어와 비교해 채점한다. 맞히면 끝나고, 틀리면 틀린 횟수만 오른다. 이미 맞힌 문제는 다시 받지 않는다. */
+    public boolean submit(String input) {
+        if (solved) {
+            throw new CustomException(StudyErrorCode.ALREADY_SOLVED);
+        }
+        boolean correct = AnswerMatcher.matches(input, answer);
+        if (correct) {
+            solved = true;
+        } else {
+            wrongCount++;
+        }
+        return correct;
     }
 }

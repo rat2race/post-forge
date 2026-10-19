@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.core.study.QuestionDraft;
+import dev.iamrat.study.application.StudyPracticeService.AnswerResult;
 import dev.iamrat.study.application.StudySourceService.QuestionView;
 import dev.iamrat.study.application.StudySourceService.SourceDetail;
 import dev.iamrat.study.domain.StudyQuestionRepository;
@@ -18,7 +19,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -68,6 +74,7 @@ class StudyFlowTest {
     }
 
     @Autowired private StudySourceService sources;
+    @Autowired private StudyPracticeService practice;
     @Autowired private FakeStudyAssistant assistant;
     @Autowired private MutableClock clock;
     @Autowired private StudySourceRepository sourceRepository;
@@ -281,5 +288,105 @@ class StudyFlowTest {
         assertThatThrownBy(() -> sources.createFromFile(me, null, "unknown.bin", new byte[] {1, 2, 3}))
             .extracting(e -> ((CustomException) e).getErrorCode())
             .isEqualTo(StudyErrorCode.DAILY_UPLOAD_LIMIT);
+    }
+
+    private static final QuestionDraft COMMITTED =
+        new QuestionDraft("무엇을 읽나요?", "커밋된 데이터", "커밋된 데이터만 읽는다");
+
+    private Long firstQuestionId(Long sourceId) {
+        return sources.get(me, sourceId).questions().get(0).id();
+    }
+
+    @Test
+    @DisplayName("틀리면 틀린 횟수가 오르고 남으며, 맞히면 풀린다. 맞든 틀리든 정답과 근거를 돌려준다")
+    void wrongAnswerStaysAndRightAnswerSolves() {
+        assistant.drafts = List.of(COMMITTED);
+        Long questionId = firstQuestionId(sources.create(me, "격리 수준", CONTENT));
+
+        AnswerResult wrong = practice.answer(me, questionId, "모든 데이터");
+        AnswerResult right = practice.answer(me, questionId, "커밋된  데이터");
+
+        assertThat(wrong.correct()).isFalse();
+        assertThat(wrong.answer()).isEqualTo("커밋된 데이터");
+        assertThat(wrong.evidence()).isEqualTo("커밋된 데이터만 읽는다");
+        assertThat(wrong.wrongCount()).isEqualTo(1);
+        assertThat(right.correct()).isTrue();
+        assertThat(right.wrongCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("빈 답(모르겠어요)과 문서에 없는 표기는 틀린 것으로 본다")
+    void blankAndSynonymAreWrong() {
+        assistant.drafts = List.of(COMMITTED);
+        Long questionId = firstQuestionId(sources.create(me, "격리 수준", CONTENT));
+
+        assertThat(practice.answer(me, questionId, "").correct()).isFalse();
+        assertThat(practice.answer(me, questionId, "committed data").correct()).isFalse();
+    }
+
+    @Test
+    @DisplayName("이미 맞힌 문제에 다시 내면 거절한다")
+    void solvedQuestionRejectsAnotherAnswer() {
+        assistant.drafts = List.of(COMMITTED);
+        Long questionId = firstQuestionId(sources.create(me, "격리 수준", CONTENT));
+        practice.answer(me, questionId, "커밋된 데이터");
+
+        assertThatThrownBy(() -> practice.answer(me, questionId, "커밋된 데이터"))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.ALREADY_SOLVED);
+    }
+
+    @Test
+    @DisplayName("남의 문제에는 답할 수 없다")
+    void othersQuestionIsHidden() {
+        assistant.drafts = List.of(COMMITTED);
+        Long questionId = firstQuestionId(sources.create(me, "격리 수준", CONTENT));
+        long other = ACCOUNTS.incrementAndGet();
+
+        assertThatThrownBy(() -> practice.answer(other, questionId, "커밋된 데이터"))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.QUESTION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("같은 문제를 동시에 두 번 제출해도 한 번만 반영된다")
+    void concurrentDuplicateAnswerIsAppliedOnce() throws Exception {
+        assistant.drafts = List.of(COMMITTED);
+        Long questionId = firstQuestionId(sources.create(me, "격리 수준", CONTENT));
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Boolean> submit = () -> {
+            start.await();
+            try {
+                practice.answer(me, questionId, "커밋된 데이터");
+                return true;
+            } catch (RuntimeException rejected) {
+                return false;
+            }
+        };
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> first = pool.submit(submit);
+            Future<Boolean> second = pool.submit(submit);
+            start.countDown();
+
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(true, false);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(questionRepository.findById(questionId).orElseThrow().isSolved()).isTrue();
+    }
+
+    @Test
+    @DisplayName("답하기는 LLM을 부르지 않는다")
+    void answeringNeverCallsLlm() {
+        assistant.drafts = List.of(COMMITTED);
+        Long questionId = firstQuestionId(sources.create(me, "격리 수준", CONTENT));
+        int before = assistant.calls;
+
+        practice.answer(me, questionId, "모든 데이터");
+        practice.answer(me, questionId, "커밋된 데이터");
+
+        assertThat(assistant.calls).isEqualTo(before);
     }
 }

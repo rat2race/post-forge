@@ -35,6 +35,12 @@ class AnswerMatcherTest {
     }
 
     @Test
+    @DisplayName("조사가 붙은 답은 문서의 용어가 아니므로 틀리다")
+    void rejectsTrailingParticle() {
+        assertThat(AnswerMatcher.matches("격리 수준이", "격리 수준")).isFalse();
+    }
+
+    @Test
     @DisplayName("빈 답이나 빈 정답은 맞지 않는다")
     void blankNeverMatches() {
         assertThat(AnswerMatcher.matches(null, "MVCC")).isFalse();

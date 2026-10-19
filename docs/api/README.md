@@ -125,6 +125,7 @@
 | `POST /api/study/sources/files` | USER | multipart `file` 필수, `title` 선택(비우면 파일 이름) — 글자를 뽑을 파일 | `201 IdResponse`; 상태는 `GENERATING` | 모르는 형식·NUL이 든 텍스트 `400 UNSUPPORTED_FILE`; `file` 없음·multipart가 깨짐 `400 INVALID_INPUT`; 20MB 초과 `413 FILE_TOO_LARGE`(서블릿 상한에 먼저 걸리면 `413 PAYLOAD_TOO_LARGE`); 300쪽 초과 `422 TOO_MANY_PAGES`; 암호·손상 `422 UNREADABLE_FILE`; 30초 초과 `422 CONVERSION_TIMEOUT`; 변환 메모리 초과 `422 CONVERSION_MEMORY_LIMIT`; 글자 없음 `422 NO_TEXT_FOUND`; 60만 자 초과 `422 TEXT_TOO_LONG`; 오늘 20개를 이미 올림 `429 DAILY_UPLOAD_LIMIT`; 다른 변환 중 `503 CONVERSION_BUSY` |
 | `GET /api/study/sources` | USER | 없음 | `200 List<SourceSummary>` 최신순 | 인증 `401/403` |
 | `GET /api/study/sources/{sourceId}` | USER | path `sourceId` | `200 SourceDetail`; 생성이 끝나면 `questionStatus=READY` | 남의 자료·없는 자료 `404 SOURCE_NOT_FOUND` |
+| `POST /api/study/questions/{questionId}/answers` | USER | body `AnswerRequest` — 내 답 | `200 AnswerResult`; 맞든 틀리든 정답·근거를 준다 | 이미 맞힌 문제 `409 ALREADY_SOLVED`; 동시 제출의 패자 `409 CONCURRENT_MODIFICATION`; 남의 문제·없는 문제 `404 QUESTION_NOT_FOUND` |
 
 ### 요청 DTO와 파라미터 이유
 
@@ -132,6 +133,7 @@
 | --- | --- | --- |
 | `SourceRequest.title` | 필수, 100자 이하 | 목록에 표시 |
 | `SourceRequest.content` | 필수, 600000자 이하 | 문제와 근거 검증의 원문. LLM에는 4000자 이하면 그대로, 길면 문서 전체를 8구간으로 나눠 구간마다 500자 안팎을 줄·문장 경계에 맞춰 떼어 보낸다. 근거 검증은 원문 전체로 한다 |
+| `AnswerRequest.answer` | 200자 이하, 선택. 비어 있으면 틀림 | 정답 용어와 비교할 내 답 |
 
 ### 응답 DTO
 
@@ -141,6 +143,7 @@
 | `SourceSummary` | `id`, `title`, `questionStatus`, `createdAt` |
 | `SourceDetail` | `id`, `title`, `content`, `questionStatus`, `draftedQuestionCount`(LLM이 낸 문제 초안 수), `discardedQuestionCount`(쓸 수 없어 버린 초안 수. 아래 "남기는 조건"에 맞지 않은 것), `extractionNotes`(파일에서 글자를 뽑으며 놓친 것, 한 줄에 하나. 붙여넣기는 빈 목록), `questions`, `emptyReason`(생성이 끝나 `READY`인데 문제가 0개일 때의 이유. 생성 중이거나 문제가 있으면 null), `createdAt` |
 | `QuestionView` | `id`, `question`, `answer`(정답 용어), `evidence` |
+| `AnswerResult` | `correct`, `answer`(정답 용어), `evidence`(근거 문장), `wrongCount`(이 문제를 틀린 횟수) |
 
 ### 규칙
 
@@ -151,6 +154,8 @@
 | 재시작 | 생성은 메모리 실행기에서 돌아 재시작하면 사라진다. 기동 직후 `GENERATING`에 머문 자료의 생성을 다시 맡긴다(인스턴스 하나 전제). 같은 자료의 생성이 두 번 돌아도 저장은 `GENERATING`일 때 한 번만 한다 |
 | 하루 상한 | 계정마다 오늘(Asia/Seoul) 만든 자료가 20개면 더 받지 않는다. 올릴 때마다 LLM을 한 번 부르기 때문이다. 세는 시점과 저장하는 시점 사이 경합으로 몇 개 넘을 수 있다 |
 | 글자 뽑기 | 형식은 파일 앞 바이트로 판별한다(PDF `%PDF-`, HWP OLE2 서명, HWPX는 zip이고 `mimetype`이 `application/hwp+zip`(다른 zip은 400)). 텍스트만 확장자(`.txt`·`.md`)로 고르고 UTF-8로 읽는다. 깨지면 MS949로 읽는다. PDF·HWP·HWPX는 별도 JVM 프로세스(힙 256MB, 30초, 외부 DTD·엔티티 차단, 앱 환경변수 없이)에서 읽고, 서버 전체에서 한 번에 하나만 변환한다(10초 기다려도 자리가 없으면 503). 표는 줄글로 풀고, 빠진 그림·표 수와 글자 없는 쪽(스캔일 수 있음)을 `extractionNotes`로 알린다. 원본 파일은 저장하지 않는다 |
+| 채점 | 답과 정답 용어를 NFC로 맞추고 공백을 모두 지우고 소문자로 바꿔 같으면 맞다. 문서에 나온 용어가 아닌 답(동의어·약어·다른 표기)은 틀리다. 조사가 붙은 답은 틀리다. 맞으면 `solved`, 틀리면 `wrongCount`가 오른다. LLM을 부르지 않는다 |
+| 중복·동시 제출 | 이미 맞힌 문제는 받지 않는다(`409 ALREADY_SOLVED`). 동시에 들어온 두 제출은 `@Version`으로 한 번만 반영한다 |
 
 ### 주요 enum
 

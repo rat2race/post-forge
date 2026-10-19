@@ -9,7 +9,7 @@ LLM은 자료를 올릴 때 문제 초안을 만들 때만 부르고 채점하�
 
 | 영역 | 현재 구현 |
 | --- | --- |
-| 학습 | 정답 용어 문제(LLM 초안 중 정답 용어와 근거 문장이 자료에 그대로 있는 것만 남김), 파일(PDF·HWP·HWPX·TXT·MD)·텍스트 업로드 (`/`) |
+| 학습 | 정답 용어 문제(LLM 초안 중 정답 용어와 근거 문장이 자료에 그대로 있는 것만 남김), 파일(PDF·HWP·HWPX·TXT·MD)·텍스트 업로드 (`/`), 풀기·채점(정답 용어 비교, LLM 없음) |
 | 인증 | JWT, Redis refresh token rotation, OAuth2, 이메일 인증, 로그인 보호 |
 | AI | Spring AI, OpenAI-compatible LLM(로컬은 Ollama `qwen3:8b`). 문제 초안만 만들고 채점하지 않는다 |
 | 운영 기반 | Flyway baseline, Docker layered jar, requestId 로그, Prometheus/Grafana |

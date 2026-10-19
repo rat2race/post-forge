@@ -28,7 +28,7 @@
 | `auth` | `accounts` | `auth/account/domain/Account.java` | 계정 identity, OAuth provider identity, account fields, optimistic lock version |
 | `auth` | `account_roles` | `Account.roles` `@CollectionTable` | account role set; `accounts` lifecycle에 종속 |
 | `study` | `study_sources` | `study/domain/StudySource.java` | 본문(text, 60만 자까지)과 변환하며 놓친 것(extraction_notes), 사용자가 올린 학습 자료, 문제 생성 상태, LLM 문제 초안 수와 버린 수, 원래 생성과 재시작 복구의 이중 저장을 막는 낙관적 잠금 `version` |
-| `study` | `study_questions` | `study/domain/StudyQuestion.java` | 근거가 자료에, 정답 용어가 근거에 그대로 있는 문제. `source_id`는 `study_sources`를 ON DELETE CASCADE로 가리킨다. 낙관적 잠금 `version` |
+| `study` | `study_questions` | `study/domain/StudyQuestion.java` | 근거가 자료에, 정답 용어가 근거에 그대로 있는 문제. `source_id`는 `study_sources`를 ON DELETE CASCADE로 가리킨다. 낙관적 잠금 `version`. `solved`·`wrong_count` 풀기 상태 |
 
 ## Non-Relational Storage
 
@@ -43,7 +43,7 @@
 ## 마이그레이션 규칙
 
 런타임 마이그레이션은 `app/src/main/resources/db/migration/`의 `VNNNN__description.sql`에 둔다.
-이력은 `V0000` baseline에서 시작한다(2026-09-30 재베이스라인, ADR-007. 2026-10-02 뉴스 퇴역 끝에 학습 표를 합쳐 동결, ADR-008). 이후 스키마 변경은 `V0001`부터 순번으로 쌓는다. `V0001`은 단순 흐름에 없는 학습 표·열을 지웠다(2026-10-19, ADR-009). `V0002`는 게시판 표를 지웠다(2026-10-19, ADR-009). `V0003`은 본문을 text로 바꾸고 extraction_notes를 더했다. `V0004`는 문제에 정답 용어를 더하고 옛 학습 행을 지웠다. 단독 개발이라 브랜치 사이 번호 충돌을 따로 막지 않는다. 신규 빈 DB는 `V0000` baseline부터 실행하고, production-like 환경은 Flyway 적용 후 Hibernate `validate`로 mapping 불일치를 잡는다.
+이력은 `V0000` baseline에서 시작한다(2026-09-30 재베이스라인, ADR-007. 2026-10-02 뉴스 퇴역 끝에 학습 표를 합쳐 동결, ADR-008). 이후 스키마 변경은 `V0001`부터 순번으로 쌓는다. `V0001`은 단순 흐름에 없는 학습 표·열을 지웠다(2026-10-19, ADR-009). `V0002`는 게시판 표를 지웠다(2026-10-19, ADR-009). `V0003`은 본문을 text로 바꾸고 extraction_notes를 더했다. `V0004`는 문제에 정답 용어를 더하고 옛 학습 행을 지웠다. `V0005`는 풀기 상태를 더했다. 단독 개발이라 브랜치 사이 번호 충돌을 따로 막지 않는다. 신규 빈 DB는 `V0000` baseline부터 실행하고, production-like 환경은 Flyway 적용 후 Hibernate `validate`로 mapping 불일치를 잡는다.
 로컬 개발도 `application.yml` 기준으로 Flyway가 기본 활성화되고 Hibernate는 `validate`를 사용한다. 테스트도 Testcontainers로 compose·운영과 같은 PostgreSQL 이미지를 띄워 `db/migration` 전체를 적용하고 `validate`로 대조한다. 학습 테스트는 계정 외래 키 때문에 Flyway `afterMigrate` 테스트 콜백(`src/test/resources/db/testdata`)으로 계정 id 1~1000을 넣는다. 이 콜백은 스키마 버전을 만들지 않는다. 기존 non-empty DB 편입만 아래의 1회성 baseline 절차를 따른다.
 
 각 migration은 primary owner 하나를 갖고 다음 header에 호환성, rollback, 검증 방법을 남긴다.
