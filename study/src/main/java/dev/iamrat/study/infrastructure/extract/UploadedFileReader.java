@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +29,7 @@ public class UploadedFileReader {
     static final long MAX_FILE_BYTES = 20L * 1024 * 1024;
     // -XX:+ExitOnOutOfMemoryError로 끝난 JVM의 종료 코드.
     private static final int OUT_OF_MEMORY_EXIT = 3;
+    private static final Set<String> CHILD_ENVIRONMENT = Set.of("LANG", "LC_ALL", "TZ");
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final String childMainClass;
@@ -76,14 +78,17 @@ public class UploadedFileReader {
     private ExtractedText convert(FileFormat format, byte[] bytes) {
         Path input = null;
         Path output = null;
+        Process process = null;
         try {
             input = Files.createTempFile("postforge-upload-", ".bin");
             output = Files.createTempFile("postforge-extract-", ".json");
             Files.write(input, bytes);
-            Process process = new ProcessBuilder(command(format, input, output))
+            ProcessBuilder builder = new ProcessBuilder(command(format, input, output))
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start();
+                .redirectError(ProcessBuilder.Redirect.DISCARD);
+            // 파서가 뚫려도 앱의 DB·JWT 비밀을 환경변수로 읽지 못하게 로캘과 시간대만 남긴다.
+            builder.environment().keySet().retainAll(CHILD_ENVIRONMENT);
+            process = builder.start();
             if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly().waitFor();
                 throw new CustomException(StudyErrorCode.CONVERSION_TIMEOUT);
@@ -103,6 +108,10 @@ public class UploadedFileReader {
             Thread.currentThread().interrupt();
             throw new CustomException(StudyErrorCode.CONVERSION_TIMEOUT);
         } finally {
+            // 인터럽트처럼 정상 경로 밖으로 나가도 변환 프로세스를 남기지 않는다. 인터럽트 플래그가 서 있어 waitFor는 쓰지 않는다.
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+            }
             deleteQuietly(input);
             deleteQuietly(output);
         }
