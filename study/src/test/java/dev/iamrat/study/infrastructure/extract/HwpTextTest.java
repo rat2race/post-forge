@@ -23,10 +23,6 @@ class HwpTextTest {
         assertThat(HwpText.read(file).text()).contains("트랜잭션 격리 수준은 동시에 실행되는 트랜잭션이");
     }
 
-    private String textOf(byte[] hwp) throws Exception {
-        return HwpText.read(Files.write(dir.resolve("layout.hwp"), hwp)).text();
-    }
-
     @Test
     @DisplayName("탭과 줄 바꿈을 살린다")
     void keepsTabsAndLineBreaks() throws Exception {
@@ -43,6 +39,18 @@ class HwpTextTest {
     @DisplayName("표는 칸을 탭으로, 줄을 줄바꿈으로 나누고 다음 문단과 붙지 않는다")
     void separatesTableCellsAndRows() throws Exception {
         assertThat(textOf(HwpFixtures.withLayout())).contains("이름\t나이\n홍길동\t20\n표 다음 문단이다.");
+    }
+
+    @Test
+    @DisplayName("글자 없는 표 칸도 칸 구분이 남는다")
+    void keepsColumnOfBlankTableCell() throws Exception {
+        assertThat(textOf(HwpFixtures.withBlankTableCell())).contains("가\t\t라");
+    }
+
+    @Test
+    @DisplayName("표가 있으면 줄글로 풀렸다고 알린다")
+    void reportsTables() throws Exception {
+        assertThat(read(HwpFixtures.withLayout()).notes()).containsExactly("표 1개는 줄글로 풀렸어요");
     }
 
     @Test
@@ -78,5 +86,13 @@ class HwpTextTest {
         assertThatThrownBy(() -> new UploadedFileReader().read("broken.hwp", broken))
             .extracting(e -> ((CustomException) e).getErrorCode())
             .isEqualTo(StudyErrorCode.UNREADABLE_FILE);
+    }
+
+    private String textOf(byte[] hwp) throws Exception {
+        return read(hwp).text();
+    }
+
+    private ExtractedText read(byte[] hwp) throws Exception {
+        return HwpText.read(Files.write(dir.resolve("upload.hwp"), hwp));
     }
 }

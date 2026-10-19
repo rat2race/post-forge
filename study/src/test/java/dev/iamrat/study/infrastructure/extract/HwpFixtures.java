@@ -83,6 +83,23 @@ final class HwpFixtures {
         return toBytes(hwp);
     }
 
+    /** 가운데 칸이 글자 없는 1x3 표. 그 칸의 문단은 글자 기록(ParaText) 없이 만든다. hwplib도 빈 칸 문단을 이렇게 만든다. */
+    static byte[] withBlankTableCell() throws Exception {
+        HWPFile hwp = BlankFileMaker.make();
+        Section body = hwp.getBodyText().getSectionList().get(0);
+
+        Paragraph holder = body.addNewParagraph();
+        holder.createText();
+        holder.getText().addExtendCharForTable();
+        ControlTable table = (ControlTable) holder.addNewControl(ControlType.Table);
+        Row row = table.addNewRow();
+        paragraph(row.addNewCell().getParagraphList(), "가");
+        row.addNewCell().getParagraphList().addNewParagraph();
+        paragraph(row.addNewCell().getParagraphList(), "라");
+
+        return toBytes(hwp);
+    }
+
     private static Paragraph paragraph(ParagraphListInterface list, String text) throws Exception {
         Paragraph paragraph = list.addNewParagraph();
         paragraph.createText();

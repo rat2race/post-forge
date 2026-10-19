@@ -38,13 +38,12 @@ final class HwpText {
 
     /**
      * 개체 글(표·머리말·각주·글상자)은 문단 글 뒤로 보낸다. 글자 없는 개체(책갈피·하이퍼링크)가 문장 한가운데를 끊지 않게 하려는 것이다.
-     * 대신 개체 글 뒤에는 줄바꿈이 없어 다음 문단과 붙고, 구역의 마지막 문단도 hwplib 문서 단위 추출에서는 줄바꿈 없이 끝난다.
-     * 그래서 문서 단위 추출 대신 문단마다 불러서 줄바꿈으로 맺는다.
+     * 그 글 뒤와 구역의 마지막 문단 뒤에는 줄바꿈이 없어서, hwplib 문서 단위 추출 대신 문단마다 불러 줄바꿈으로 맺는다.
+     * ponytail: 한 문단에 개체 글이 여럿이면(각주 둘, 글상자 둘 등) 서로 붙는다. 각주·글상자 목록의 마지막 문단 끝에도 separateCells처럼 줄바꿈을 덧붙인다.
      */
     private static String extract(HWPFile hwp) throws UnsupportedEncodingException {
         TextExtractOption option = new TextExtractOption(TextExtractMethod.AppendControlTextAfterParagraphText);
-        // 탭(9)과 줄 바꿈(10)을 살린다. 이 옵션이 내는 제어 문자는 이 둘과 하이픈(24, '_' 한 글자)뿐이다.
-        // 문단 끝(13)과 묶음·고정폭 빈칸(30, 31)을 포함한 나머지는 아무것도 내지 않아서, 결과에 다른 제어 문자는 섞이지 않는다.
+        // 문단 글자 가운데 이 옵션이 내는 제어 문자는 탭(9)·줄 바꿈(10)·하이픈(24, '_' 한 글자)뿐이고, 문단 끝(13)·빈칸(30, 31) 등은 아무것도 내지 않는다.
         // ponytail: 하이픈은 '_'로 나오고 두 빈칸은 사라진다. 바꾸려면 표 칸·글상자·머리말 안까지 모든 문단의 글자를 돌아야 한다.
         option.setWithControlChar(true);
         ParaHeadMaker heads = new ParaHeadMaker(hwp);
