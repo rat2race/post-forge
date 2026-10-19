@@ -13,6 +13,7 @@ dependencies {
         // spring-jcl이 같은 commons-logging API를 준다. 둘 다 두면 같은 클래스가 겹친다.
         exclude group: 'commons-logging', module: 'commons-logging'
     }
+    implementation 'kr.dogfoot:hwplib:1.1.11'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -6,13 +6,19 @@ import java.util.Locale;
 
 /** 올린 파일의 형식. 확장자가 아니라 파일 앞 바이트로 판별하고, 텍스트만 확장자로 고른다. */
 enum FileFormat {
-    PDF, TEXT;
+    PDF, HWP, TEXT;
 
     private static final byte[] PDF_MAGIC = {'%', 'P', 'D', 'F', '-'};
+    // OLE2 복합 문서. HWP 5.x가 이 틀을 쓴다. 다른 OLE2(옛 .doc 등)는 변환 프로세스가 못 읽는다고 알린다.
+    private static final byte[] OLE2_MAGIC = {
+        (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1};
 
     static FileFormat detect(String filename, byte[] bytes) {
         if (startsWith(bytes, PDF_MAGIC)) {
             return PDF;
+        }
+        if (startsWith(bytes, OLE2_MAGIC)) {
+            return HWP;
         }
         String name = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
         if (name.endsWith(".txt") || name.endsWith(".md")) {

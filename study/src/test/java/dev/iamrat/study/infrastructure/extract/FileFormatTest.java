@@ -18,6 +18,12 @@ class FileFormatTest {
     }
 
     @Test
+    @DisplayName("HWP는 OLE2 서명으로 알아본다")
+    void detectsHwpByOle2Signature() throws Exception {
+        assertThat(FileFormat.detect("lecture.dat", HwpFixtures.withText("본문"))).isEqualTo(FileFormat.HWP);
+    }
+
+    @Test
     @DisplayName("TXT·MD는 확장자로 고른다")
     void detectsTextByExtension() {
         byte[] text = "내용".getBytes(StandardCharsets.UTF_8);
