@@ -47,8 +47,9 @@
 | `404` | `RESOURCE_NOT_FOUND` 또는 모듈별 `*_NOT_FOUND` | 대상 리소스 없음 |
 | `405` | `METHOD_NOT_ALLOWED` | 경로는 있지만 그 method는 지원하지 않음. `Allow` 헤더가 지원 method를 알린다 |
 | `409` | `DATA_INTEGRITY_VIOLATION`, `CONCURRENT_MODIFICATION` 또는 중복 코드 | unique 제약이나 동시 수정 충돌 |
+| `413` | `PAYLOAD_TOO_LARGE` 또는 모듈별 `FILE_TOO_LARGE` | 요청 본문이 multipart 상한(파일 20MB)을 넘음 |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | 본문의 `Content-Type`을 읽을 수 없음(JSON 본문을 받는 API에 다른 형식) |
-| `429` | `TOO_MANY_REQUESTS` | 이메일·로그인 요청 보호 한도 초과 또는 보호 저장소 장애 시 fail-closed |
+| `429` | `TOO_MANY_REQUESTS` 또는 모듈별 상한(`DAILY_UPLOAD_LIMIT`) | 이메일·로그인 요청 보호 한도 초과, 보호 저장소 장애 시 fail-closed, 하루 업로드 상한 |
 | `500` | `INTERNAL_SERVER_ERROR` 또는 모듈별 오류 | 처리되지 않은 내부·외부 연동 오류 |
 
 각 엔드포인트의 `Fail`에는 공통 인증 실패를 반복해서 쓰지 않는다. 인증 표기가 `PUBLIC`이 아니면 `401`, 역할·소유권 조건이 있으면 `403`이 함께 적용된다.
@@ -121,6 +122,7 @@
 | Endpoint | Auth | Parameters — 필요한 이유 | Success | Fail |
 | --- | --- | --- | --- | --- |
 | `POST /api/study/sources` | USER | body `SourceRequest` — 학습할 자료. 저장 직후 문제 생성을 비동기로 시작 | `201 IdResponse`; 상태는 `GENERATING` | `400 VALIDATION_ERROR`(60만 자 초과 포함); 오늘 20개를 이미 올림 `429 DAILY_UPLOAD_LIMIT`; 인증 `401/403` |
+| `POST /api/study/sources/files` | USER | multipart `file` 필수, `title` 선택(비우면 파일 이름) — 글자를 뽑을 파일 | `201 IdResponse`; 상태는 `GENERATING` | 모르는 형식·NUL이 든 텍스트 `400 UNSUPPORTED_FILE`; `file` 없음·multipart가 깨짐 `400 INVALID_INPUT`; 20MB 초과 `413 FILE_TOO_LARGE`(서블릿 상한에 먼저 걸리면 `413 PAYLOAD_TOO_LARGE`); 300쪽 초과 `422 TOO_MANY_PAGES`; 암호·손상 `422 UNREADABLE_FILE`; 30초 초과 `422 CONVERSION_TIMEOUT`; 변환 메모리 초과 `422 CONVERSION_MEMORY_LIMIT`; 글자 없음 `422 NO_TEXT_FOUND`; 60만 자 초과 `422 TEXT_TOO_LONG`; 오늘 20개를 이미 올림 `429 DAILY_UPLOAD_LIMIT`; 다른 변환 중 `503 CONVERSION_BUSY` |
 | `GET /api/study/sources` | USER | 없음 | `200 List<SourceSummary>` 최신순 | 인증 `401/403` |
 | `GET /api/study/sources/{sourceId}` | USER | path `sourceId` | `200 SourceDetail`; 생성이 끝나면 `questionStatus=READY` | 남의 자료·없는 자료 `404 SOURCE_NOT_FOUND` |
 
@@ -147,6 +149,7 @@
 | 문제 생성 | 자료 저장을 커밋한 뒤 메모리 실행기에서 LLM을 부른다. 근거가 자료에 그대로 없거나(공백·NFC 차이는 무시, 공백 정리 후 8자 이상) 길이 상한을 넘는 초안은 버리고 그 수를 남긴다. 남은 초안은 8개까지 저장한다. 초안이 0개면 `emptyReason`은 "AI가 응답하지 않았어요. 잠시 뒤 다시 올려 주세요."이고, 초안을 모두 버렸으면 버린 수를 알린다 |
 | 재시작 | 생성은 메모리 실행기에서 돌아 재시작하면 사라진다. 기동 직후 `GENERATING`에 머문 자료의 생성을 다시 맡긴다(인스턴스 하나 전제). 같은 자료의 생성이 두 번 돌아도 저장은 `GENERATING`일 때 한 번만 한다 |
 | 하루 상한 | 계정마다 오늘(Asia/Seoul) 만든 자료가 20개면 더 받지 않는다. 올릴 때마다 LLM을 한 번 부르기 때문이다. 세는 시점과 저장하는 시점 사이 경합으로 몇 개 넘을 수 있다 |
+| 글자 뽑기 | 형식은 파일 앞 바이트로 판별한다(PDF `%PDF-`, HWP OLE2 서명, HWPX는 zip이고 `mimetype`이 `application/hwp+zip`(다른 zip은 400)). 텍스트만 확장자(`.txt`·`.md`)로 고르고 UTF-8로 읽는다. 깨지면 MS949로 읽는다. PDF·HWP·HWPX는 별도 JVM 프로세스(힙 256MB, 30초, 외부 DTD·엔티티 차단, 앱 환경변수 없이)에서 읽고, 서버 전체에서 한 번에 하나만 변환한다(10초 기다려도 자리가 없으면 503). 표는 줄글로 풀고, 빠진 그림·표 수와 글자 없는 쪽(스캔일 수 있음)을 `extractionNotes`로 알린다. 원본 파일은 저장하지 않는다 |
 
 ### 주요 enum
 

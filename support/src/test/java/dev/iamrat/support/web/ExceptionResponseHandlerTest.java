@@ -29,6 +29,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -242,6 +245,36 @@ class ExceptionResponseHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getError()).isEqualTo("INVALID_INPUT");
+    }
+
+    @Test
+    @DisplayName("multipart 상한을 넘은 요청은 413 PAYLOAD_TOO_LARGE로 응답한다")
+    void handleMaxUploadSizeExceeded_returnsPayloadTooLarge() {
+        ResponseEntity<ErrorResponse> response = handler.handleMaxUploadSizeExceeded(
+            new MaxUploadSizeExceededException(20L * 1024 * 1024));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(413);
+        assertThat(response.getBody().getError()).isEqualTo("PAYLOAD_TOO_LARGE");
+    }
+
+    @Test
+    @DisplayName("multipart 파트가 없으면 400 INVALID_INPUT으로 응답한다")
+    void handleMissingServletRequestPart_returnsBadRequest() {
+        ResponseEntity<ErrorResponse> response = handler.handleMissingServletRequestPart(
+            new MissingServletRequestPartException("file"));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody().getError()).isEqualTo("INVALID_INPUT");
+    }
+
+    @Test
+    @DisplayName("깨진 multipart 본문은 400 INVALID_INPUT으로 응답한다")
+    void handleMultipartException_returnsBadRequest() {
+        ResponseEntity<ErrorResponse> response = handler.handleMultipartException(
+            new MultipartException("Failed to parse multipart servlet request", new IOException("no multipart boundary")));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(response.getBody().getError()).isEqualTo("INVALID_INPUT");
     }
 

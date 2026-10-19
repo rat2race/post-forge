@@ -40,6 +40,8 @@ Redis key 소유권은 [DB Schema Ownership](../database/schema-ownership.md#non
 `study`는 사용자가 올린 자료로 문제를 만드는 흐름을 소유한다. LLM은 `core`의 `StudyAssistant` port 뒤에 있고 `ai`가 구현한다. 원칙은 [ADR-008](../decisions/adr-008-switch-to-learning-platform.md)·[ADR-009](../decisions/adr-009-simplify-learning-flow.md), endpoint와 규칙은 [API 문서](../api/README.md#study)를 따른다.
 
 ```text
+파일 업로드 -> 하루 상한 -> 형식 판별 -> (TXT·MD) 이 JVM에서 읽기
+                                     -> (PDF·HWP·HWPX) 변환 프로세스(별도 JVM, 256MB·30초) -> 글자 + 놓친 것
 자료 업로드(커밋) -> 메모리 실행기: LLM 문제 초안 -> 근거 검증 -> 문제 저장 + READY
                                     (초안 없음·전부 버림) -> 문제 0개 + 이유
 ```
@@ -50,3 +52,4 @@ Redis key 소유권은 [DB Schema Ownership](../database/schema-ownership.md#non
   - 재시작으로 잃은 생성은 기동 직후(`ApplicationReadyEvent`) `GENERATING` 자료를 다시 맡겨 잇는다.
   - 원래 작업과 복구가 겹쳐도 `StudySource`의 `@Version`과 상태 검사 덕분에 저장은 한 번만 된다.
   - 인스턴스 하나를 전제한다. 여럿이면 DB 작업 큐로 옮긴다.
+- 파일 변환을 별도 JVM으로 나눈 이유: PDFBox의 메모리 설정은 스트림 디코딩에 걸리지 않고, hwplib은 깨진 레코드에서 끝나지 않을 수 있다. 같은 JVM 안에서는 압축 폭탄과 무한 루프를 멈출 수 없다. 변환 프로세스는 힙 256MB와 30초로 묶고, 외부 DTD·엔티티 접근을 끄고, 앱 환경변수(DB·JWT 비밀값)를 넘기지 않는다. 변환은 서버 전체에서 한 번에 하나다(인스턴스 하나 전제).

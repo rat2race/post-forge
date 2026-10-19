@@ -96,6 +96,7 @@ JPA 저장소(Spring Data repository)는 `domain`에 두고 `application` 서비
 | PostgreSQL driver와 JJWT codec은 `runtimeOnly` | compile-time contract가 아니라 런타임 구현체다. |
 | servlet API는 필요한 library에서 `compileOnly` | embedded container가 런타임에 제공한다. |
 | Spring Boot, Spring AI는 BOM 사용 | 함께 동작하는 라이브러리의 version set을 맞춘다. |
+| `study`의 PDFBox는 `commons-logging`을 뺀다 | Spring의 `spring-jcl`이 같은 `org.apache.commons.logging` API를 준다. 둘 다 두면 같은 클래스가 겹친다. |
 | test helper(slice test, spring-security-test)와 Testcontainers PostgreSQL은 test configuration | production classpath에 포함할 이유가 없다. |
 
 ## 주요 연결 경계

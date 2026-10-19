@@ -8,6 +8,8 @@ import dev.iamrat.study.domain.StudyQuestion;
 import dev.iamrat.study.domain.StudyQuestionRepository;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.domain.StudySourceRepository;
+import dev.iamrat.study.infrastructure.extract.ExtractedText;
+import dev.iamrat.study.infrastructure.extract.UploadedFileReader;
 import dev.iamrat.study.support.error.StudyErrorCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -28,6 +30,7 @@ public class StudySourceService {
     private static final int QUESTION_LIMIT = 8;
     static final int DAILY_UPLOAD_LIMIT = 20;
     private static final int NOTES_MAX = 1000;
+    private static final int TITLE_MAX = 100;
 
     public record SourceSummary(Long id, String title, String questionStatus, LocalDateTime createdAt) {
     }
@@ -52,6 +55,7 @@ public class StudySourceService {
     private final StudySourceRepository sourceRepository;
     private final StudyQuestionRepository questionRepository;
     private final StudyAssistant studyAssistant;
+    private final UploadedFileReader fileReader;
     private final TransactionTemplate transactionTemplate;
     private final Executor executor;
     private final Clock clock;
@@ -60,6 +64,7 @@ public class StudySourceService {
         StudySourceRepository sourceRepository,
         StudyQuestionRepository questionRepository,
         StudyAssistant studyAssistant,
+        UploadedFileReader fileReader,
         TransactionTemplate transactionTemplate,
         @Qualifier("applicationTaskExecutor") Executor executor,
         Clock clock
@@ -67,6 +72,7 @@ public class StudySourceService {
         this.sourceRepository = sourceRepository;
         this.questionRepository = questionRepository;
         this.studyAssistant = studyAssistant;
+        this.fileReader = fileReader;
         this.transactionTemplate = transactionTemplate;
         this.executor = executor;
         this.clock = clock;
@@ -74,6 +80,26 @@ public class StudySourceService {
 
     public Long create(Long ownerAccountId, String title, String content) {
         return create(ownerAccountId, title, content, List.of());
+    }
+
+    /** 하루 상한을 먼저 본 뒤 파일을 읽는다. 상한을 넘은 요청이 변환 프로세스를 띄우지 않게 한다. */
+    public Long createFromFile(Long ownerAccountId, String title, String filename, byte[] bytes) {
+        ensureUploadAllowed(ownerAccountId);
+        ExtractedText extracted = fileReader.read(filename, bytes);
+        if (extracted.text().isBlank()) {
+            throw new CustomException(StudyErrorCode.NO_TEXT_FOUND);
+        }
+        return create(ownerAccountId, titleOf(title, filename), extracted.text(), extracted.notes());
+    }
+
+    // 제목을 비우면 파일 이름에서 경로와 확장자를 뗀 것을 쓴다.
+    private static String titleOf(String title, String filename) {
+        String chosen = title != null && !title.isBlank() ? title.strip()
+            : filename == null ? "" : filename.replaceAll(".*[/\\\\]", "").replaceAll("\\.[^.]+$", "").strip();
+        if (chosen.isEmpty()) {
+            chosen = "올린 문서";
+        }
+        return chosen.length() <= TITLE_MAX ? chosen : chosen.substring(0, TITLE_MAX);
     }
 
     /**

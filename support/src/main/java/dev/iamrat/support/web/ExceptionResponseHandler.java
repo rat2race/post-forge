@@ -28,6 +28,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Slf4j
@@ -159,6 +162,26 @@ public class ExceptionResponseHandler {
     public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
         log.warn("HttpMediaTypeNotSupportedException: {}", e.getContentType());
         return buildErrorResponse(CommonErrorCode.UNSUPPORTED_MEDIA_TYPE, e.getHeaders());
+    }
+
+    // multipart 상한(spring.servlet.multipart)을 넘으면 컨트롤러 전에 난다. 아래 Exception 처리가 500으로 바꾸지 않게 먼저 잡는다.
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e) {
+        log.warn("MaxUploadSizeExceededException: maxUploadSize={}", e.getMaxUploadSize());
+        return buildErrorResponse(CommonErrorCode.PAYLOAD_TOO_LARGE);
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingServletRequestPart(MissingServletRequestPartException e) {
+        log.warn("MissingServletRequestPartException: part={}", e.getRequestPartName());
+        return buildErrorResponse(CommonErrorCode.INVALID_INPUT);
+    }
+
+    // 깨진 multipart 본문도 컨트롤러 전에 난다. 이 처리가 없으면 아래 Exception 처리가 500으로 바꾼다.
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleMultipartException(MultipartException e) {
+        log.warn("MultipartException: {}", e.getMostSpecificCause().getClass().getSimpleName());
+        return buildErrorResponse(CommonErrorCode.INVALID_INPUT);
     }
 
     @ExceptionHandler(Exception.class)

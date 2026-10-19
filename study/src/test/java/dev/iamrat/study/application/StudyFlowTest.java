@@ -10,7 +10,9 @@ import dev.iamrat.study.application.StudySourceService.SourceDetail;
 import dev.iamrat.study.domain.StudyQuestionRepository;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.domain.StudySourceRepository;
+import dev.iamrat.study.infrastructure.extract.UploadedFileReader;
 import dev.iamrat.study.support.error.StudyErrorCode;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -70,6 +72,7 @@ class StudyFlowTest {
     @Autowired private MutableClock clock;
     @Autowired private StudySourceRepository sourceRepository;
     @Autowired private StudyQuestionRepository questionRepository;
+    @Autowired private UploadedFileReader fileReader;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private ConfigurableApplicationContext context;
 
@@ -193,7 +196,7 @@ class StudyFlowTest {
         assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터만 읽는다"));
         List<Runnable> queued = new ArrayList<>();
         StudySourceService queuedSources = new StudySourceService(
-            sourceRepository, questionRepository, assistant, transactionTemplate, queued::add, clock);
+            sourceRepository, questionRepository, assistant, fileReader, transactionTemplate, queued::add, clock);
         Long sourceId = queuedSources.create(me, "격리 수준", CONTENT);
         queuedSources.resumeGenerating();
 
@@ -233,5 +236,36 @@ class StudyFlowTest {
 
         assertThat(sources.get(me, sourceId).extractionNotes())
             .containsExactly("그림 2개는 빠졌어요", "표 1개는 줄글로 풀렸어요");
+    }
+
+    @Test
+    @DisplayName("파일을 올리면 뽑은 글자로 문서를 만들고, 제목을 비우면 파일 이름을 쓴다")
+    void createsDocumentFromFile() {
+        Long sourceId = sources.createFromFile(me, " ", "C:\\notes\\격리 수준.md",
+            CONTENT.getBytes(StandardCharsets.UTF_8));
+
+        SourceDetail detail = sources.get(me, sourceId);
+        assertThat(detail.title()).isEqualTo("격리 수준");
+        assertThat(detail.content()).contains("커밋된 데이터만 읽는다");
+    }
+
+    @Test
+    @DisplayName("글자가 하나도 없는 파일은 문서로 만들지 않는다")
+    void rejectsFileWithoutText() {
+        assertThatThrownBy(() -> sources.createFromFile(me, null, "empty.txt", "  \n ".getBytes(StandardCharsets.UTF_8)))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.NO_TEXT_FOUND);
+    }
+
+    @Test
+    @DisplayName("하루 상한을 넘으면 파일을 읽기 전에 거절한다")
+    void dailyLimitIsCheckedBeforeReadingFile() {
+        for (int i = 0; i < 20; i++) {
+            sources.create(me, "자료 " + i, CONTENT);
+        }
+
+        assertThatThrownBy(() -> sources.createFromFile(me, null, "unknown.bin", new byte[] {1, 2, 3}))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.DAILY_UPLOAD_LIMIT);
     }
 }

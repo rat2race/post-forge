@@ -35,6 +35,11 @@ spring:
     import: optional:classpath:application-monitoring.yml
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  servlet:
+    multipart:
+      # 업로드 상한(spec). 넘으면 컨트롤러 전에 MaxUploadSizeExceededException → 413이다.
+      max-file-size: 20MB
+      max-request-size: 21MB
 
   datasource:
     username: ${POSTGRES_USER}

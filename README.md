@@ -2,14 +2,14 @@
 
 > 사용자가 올린 자료로 학습하는 서비스 — 근거 문장이 자료에 그대로 있는 문제를 만든다
 
-PostForge는 사용자가 올린 자료(텍스트)에서 근거 문장이 그대로 있는 문제를 만드는 학습 서비스의 백엔드입니다.
+PostForge는 사용자가 올린 자료(파일·텍스트)에서 근거 문장이 그대로 있는 문제를 만드는 학습 서비스의 백엔드입니다.
 LLM은 자료를 올릴 때 문제 초안을 만들 때만 부르고 채점하지 않습니다. 전환 근거와 원칙은 [ADR-008](./docs/decisions/adr-008-switch-to-learning-platform.md)과 [ADR-009](./docs/decisions/adr-009-simplify-learning-flow.md)에 있습니다.
 
 ## 핵심 기능
 
 | 영역 | 현재 구현 |
 | --- | --- |
-| 학습 | 근거 문장 검증 문제(LLM 초안 중 근거가 자료에 그대로 있는 것만 남김) (`/`) |
+| 학습 | 파일(PDF·HWP·HWPX·TXT·MD)·텍스트 업로드, 근거 문장 검증 문제(LLM 초안 중 근거가 자료에 그대로 있는 것만 남김) (`/`) |
 | 인증 | JWT, Redis refresh token rotation, OAuth2, 이메일 인증, 로그인 보호 |
 | AI | Spring AI, OpenAI-compatible LLM(로컬은 Ollama `qwen3:8b`). 문제 초안만 만들고 채점하지 않는다 |
 | 운영 기반 | Flyway baseline, Docker layered jar, requestId 로그, Prometheus/Grafana |
@@ -46,6 +46,7 @@ LLM은 자료를 올릴 때 문제 초안을 만들 때만 부르고 채점하�
 | Security | Spring Security, JWT, OAuth2, Gmail SMTP |
 | AI | Spring AI 1.0.7, OpenAI-compatible API |
 | API | Spring MVC, SpringDoc OpenAPI |
+| 파일 변환 | PDFBox 3.0.8, hwplib 1.1.11, hwpxlib 1.0.9. 별도 JVM 프로세스(힙 256MB, 30초)에서 실행 |
 | Test | JUnit 5, Spring Boot Test, ArchUnit |
 | Operations | Docker Compose, GitHub Actions, Prometheus, Grafana, MDC requestId logging |
 
@@ -141,6 +142,8 @@ workflow_dispatch (release/postforge)
 -> Dockerfile.runtime
 -> Docker Hub latest + commit SHA
 ```
+
+파일 변환은 PDF·HWP·HWPX 업로드 하나마다 별도 JVM(`-Xmx256m`)을 잠깐 띄운다. 앱 컨테이너 메모리에는 앱 힙(`MaxRAMPercentage=75`) 밖으로 400MB 정도 여유를 둔다. 여유가 없으면 변환 중에 컨테이너가 메모리 제한에 걸린다.
 
 ## 문서
 
