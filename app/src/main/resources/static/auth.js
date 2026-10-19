@@ -7,7 +7,7 @@ const meName = () => localStorage.getItem('pf.name');
 // 요청을 보낼 때의 표식과 지금 표식이 다르면 다른 로그인이 끼어든 것이다. 탭끼리 localStorage를 함께 쓰므로 다른 탭의 로그인도 잡는다.
 const session = () => localStorage.getItem('pf.session');
 
-const { api, post, login, logout } = (() => {
+const { api, post, upload, del, login, logout } = (() => {
   const changed = () => window.dispatchEvent(new Event('pf-auth'));
   const bearer = t => t ? { Authorization: 'Bearer ' + t } : {};
   async function failure(res){
@@ -50,7 +50,7 @@ const { api, post, login, logout } = (() => {
   async function api(path, opt={}, retried=false){
     const headers = { ...(opt.headers||{}) };
     const sent = token(), sess = session();
-    if (opt.body) headers['Content-Type'] = 'application/json';
+    if (opt.body && !(opt.body instanceof FormData)) headers['Content-Type'] = 'application/json';
     Object.assign(headers, bearer(sent));
     const res = await fetch(path, { ...opt, headers });
     if (res.status === 401 && sent) {
@@ -103,5 +103,12 @@ const { api, post, login, logout } = (() => {
     if (e.key === 'pf.session' || e.key === null) changed();
   });
 
-  return { api, post: (path, body) => api(path, { method:'POST', body: JSON.stringify(body) }), login, logout };
+  return {
+    api,
+    post: (path, body) => api(path, { method:'POST', body: JSON.stringify(body) }),
+    // multipart는 브라우저가 boundary를 붙인 Content-Type을 직접 정한다.
+    upload: (path, form) => api(path, { method:'POST', body: form }),
+    del: path => api(path, { method:'DELETE' }),
+    login, logout
+  };
 })();
