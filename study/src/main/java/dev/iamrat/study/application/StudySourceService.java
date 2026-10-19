@@ -10,6 +10,8 @@ import dev.iamrat.study.domain.StudyQuestionRepository;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.domain.StudySourceRepository;
 import dev.iamrat.study.domain.StudySourceRepository.Header;
+import dev.iamrat.study.domain.StudyUpload;
+import dev.iamrat.study.domain.StudyUploadRepository;
 import dev.iamrat.study.infrastructure.extract.ExtractedText;
 import dev.iamrat.study.infrastructure.extract.UploadedFileReader;
 import dev.iamrat.study.support.error.StudyErrorCode;
@@ -66,6 +68,7 @@ public class StudySourceService {
 
     private final StudySourceRepository sourceRepository;
     private final StudyQuestionRepository questionRepository;
+    private final StudyUploadRepository uploadRepository;
     private final StudyAssistant studyAssistant;
     private final UploadedFileReader fileReader;
     private final TransactionTemplate transactionTemplate;
@@ -75,6 +78,7 @@ public class StudySourceService {
     public StudySourceService(
         StudySourceRepository sourceRepository,
         StudyQuestionRepository questionRepository,
+        StudyUploadRepository uploadRepository,
         StudyAssistant studyAssistant,
         UploadedFileReader fileReader,
         TransactionTemplate transactionTemplate,
@@ -83,6 +87,7 @@ public class StudySourceService {
     ) {
         this.sourceRepository = sourceRepository;
         this.questionRepository = questionRepository;
+        this.uploadRepository = uploadRepository;
         this.studyAssistant = studyAssistant;
         this.fileReader = fileReader;
         this.transactionTemplate = transactionTemplate;
@@ -117,22 +122,29 @@ public class StudySourceService {
     /**
      * 자료 저장은 바로 커밋하고, 느린 LLM 질문 생성은 뒤로 넘긴다.
      * 이 메서드에 트랜잭션을 걸면 생성 작업이 커밋 전 데이터를 못 볼 수 있다.
+     * 업로드 기록은 자료와 한 트랜잭션으로 남긴다.
      */
     Long create(Long ownerAccountId, String title, String content, List<String> notes) {
         ensureUploadAllowed(ownerAccountId);
-        StudySource source = sourceRepository.save(
-            StudySource.create(ownerAccountId, title, content, joinNotes(notes), now()));
+        LocalDateTime now = now();
+        StudySource source = StudySource.create(ownerAccountId, title, content, joinNotes(notes), now);
+        transactionTemplate.executeWithoutResult(status -> {
+            sourceRepository.save(source);
+            uploadRepository.save(StudyUpload.create(ownerAccountId, now));
+        });
         submit(source);
         return source.getId();
     }
 
     /**
      * 계정마다 하루 20개까지 올린다. 올릴 때마다 LLM을 한 번 부르므로, 가입만 하면 끝없이 돌릴 수 있는 것을 막는다.
+     * 문서를 지워도 줄지 않게, 문서가 아니라 지워도 남는 업로드 기록(StudyUpload)을 센다.
      * ponytail: 세는 시점과 저장하는 시점 사이 경합으로 몇 개 넘을 수 있다. 정확해야 하면 계정 행 잠금이나 원자 카운터로 바꾼다.
+     * ponytail: 기록은 계정마다 하루 20행 이내로 쌓인다. 쌓인 양이 문제가 되면 하루보다 오래된 행을 지운다.
      */
     void ensureUploadAllowed(Long ownerAccountId) {
         LocalDateTime startOfToday = now().toLocalDate().atStartOfDay();
-        if (sourceRepository.countByOwnerAccountIdAndCreatedAtGreaterThanEqual(ownerAccountId, startOfToday)
+        if (uploadRepository.countByOwnerAccountIdAndCreatedAtGreaterThanEqual(ownerAccountId, startOfToday)
             >= DAILY_UPLOAD_LIMIT) {
             throw new CustomException(StudyErrorCode.DAILY_UPLOAD_LIMIT);
         }

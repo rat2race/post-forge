@@ -13,6 +13,7 @@ import dev.iamrat.study.domain.StudyQuestion;
 import dev.iamrat.study.domain.StudyQuestionRepository;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.domain.StudySourceRepository;
+import dev.iamrat.study.domain.StudyUploadRepository;
 import dev.iamrat.study.infrastructure.extract.UploadedFileReader;
 import dev.iamrat.study.support.error.StudyErrorCode;
 import java.nio.charset.StandardCharsets;
@@ -84,6 +85,7 @@ class StudyFlowTest {
     @Autowired private MutableClock clock;
     @Autowired private StudySourceRepository sourceRepository;
     @Autowired private StudyQuestionRepository questionRepository;
+    @Autowired private StudyUploadRepository uploadRepository;
     @Autowired private UploadedFileReader fileReader;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private ConfigurableApplicationContext context;
@@ -246,6 +248,20 @@ class StudyFlowTest {
 
         clock.advance(Duration.ofDays(1));
         assertThat(sources.create(me, "다음 날", CONTENT)).isNotNull();
+    }
+
+    @Test
+    @DisplayName("지운 문서도 오늘 올린 수에 세어, 지운 뒤에도 21번째는 받지 않는다")
+    void deletedDocumentStillCountsTowardDailyLimit() {
+        Long first = sources.create(me, "자료 0", CONTENT);
+        for (int i = 1; i < 20; i++) {
+            sources.create(me, "자료 " + i, CONTENT);
+        }
+        sources.delete(me, first);
+
+        assertThatThrownBy(() -> sources.create(me, "21번째", CONTENT))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.DAILY_UPLOAD_LIMIT);
     }
 
     @Test
@@ -414,6 +430,7 @@ class StudyFlowTest {
         assertThat(afterWrong.questionCount()).isEqualTo(2);
         assertThat(afterWrong.unsolvedCount()).isEqualTo(2);
         assertThat(afterWrong.wrongCount()).isEqualTo(1);
+        assertThat(afterRight.questionCount()).isEqualTo(2);
         assertThat(afterRight.unsolvedCount()).isEqualTo(1);
         assertThat(afterRight.wrongCount()).isZero();
     }
@@ -459,6 +476,20 @@ class StudyFlowTest {
     }
 
     @Test
+    @DisplayName("히스토리·상세·삭제는 LLM을 부르지 않는다")
+    void historyDetailAndDeleteNeverCallLlm() {
+        assistant.drafts = List.of(COMMITTED);
+        Long sourceId = sources.create(me, "격리 수준", CONTENT);
+        int before = assistant.calls;
+
+        sources.list(me);
+        sources.get(me, sourceId);
+        sources.delete(me, sourceId);
+
+        assertThat(assistant.calls).isEqualTo(before);
+    }
+
+    @Test
     @ExtendWith(OutputCaptureExtension.class)
     @DisplayName("생성 중에 문서를 지우면 생성 작업은 오류 없이 끝나고 문제를 남기지 않는다")
     void deletingDuringGenerationEndsQuietly(CapturedOutput output) {
@@ -476,7 +507,7 @@ class StudyFlowTest {
     }
 
     private StudySourceService newQueuedService(List<Runnable> queued) {
-        return new StudySourceService(
-            sourceRepository, questionRepository, assistant, fileReader, transactionTemplate, queued::add, clock);
+        return new StudySourceService(sourceRepository, questionRepository, uploadRepository, assistant, fileReader,
+            transactionTemplate, queued::add, clock);
     }
 }
