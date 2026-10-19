@@ -10,9 +10,13 @@ const session = () => localStorage.getItem('pf.session');
 const { api, post, upload, del, login, logout } = (() => {
   const changed = () => window.dispatchEvent(new Event('pf-auth'));
   const bearer = t => t ? { Authorization: 'Bearer ' + t } : {};
+  // 입력 검증 오류는 message가 "입력값 검증 실패"뿐이고 이유(비밀번호 규칙 등)는 validation에 필드마다 있다. 첫 이유를 보여 준다.
   async function failure(res){
     let msg = res.status + ' 오류';
-    try { msg = (await res.json()).message || msg; } catch(e){}
+    try {
+      const body = await res.json();
+      msg = Object.values(body.validation || {})[0] || body.message || msg;
+    } catch(e){}
     return new Error(msg);
   }
 

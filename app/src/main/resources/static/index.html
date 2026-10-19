@@ -10,7 +10,7 @@
 <style>
 :root {
   --ground:#f3f6f6; --surface:#ffffff; --surface-2:#e9eeee;
-  --ink:#10201f; --ink-2:#46585a; --ink-3:#7a8b8c;
+  --ink:#10201f; --ink-2:#46585a; --ink-3:#627376;
   --rule:#d6dedf; --rule-soft:#e6ecec;
   --accent:#0d5c63; --accent-ink:#ffffff; --accent-soft:#dfeced;
   --warn:#a13a37;
@@ -20,7 +20,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --ground:#0d1415; --surface:#131c1d; --surface-2:#1a2526;
-    --ink:#e5eded; --ink-2:#a1b3b3; --ink-3:#6d8182;
+    --ink:#e5eded; --ink-2:#a1b3b3; --ink-3:#7b9091;
     --rule:#253334; --rule-soft:#1c2829;
     --accent:#52b5bc; --accent-ink:#0d1415; --accent-soft:#15302f;
     --warn:#e08a84;
@@ -57,7 +57,10 @@ input[type=file]{font-size:.85rem;max-width:100%}
 .row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 h2.sect{font-size:1rem;border-bottom:1px solid var(--ink);padding-bottom:.4rem;margin:1.6rem 0 .8rem}
 .cards{display:flex;flex-direction:column;gap:1px;background:var(--rule-soft);border:1px solid var(--rule)}
-.card{background:var(--surface);padding:.9rem 1.15rem;display:flex;flex-direction:column;gap:.35rem}
+.card{background:var(--surface);padding:.9rem 1.15rem;display:flex;align-items:center;gap:.35rem 1rem}
+.card .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.35rem}
+.card .acts{flex:none}
+@media (max-width:32rem){.card{flex-direction:column;align-items:stretch}}
 .card .title{color:var(--ink);font-weight:600;word-break:keep-all}
 .card .date{font-family:var(--mono);font-size:.8rem;color:var(--ink-3);margin-right:.2rem}
 .badge{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.06em;padding:.14em .5em;border-radius:2px;background:var(--surface-2);color:var(--ink-2)}
@@ -177,9 +180,15 @@ $('#signupForm').addEventListener('submit', async e => {
   btn.disabled = true; dlgMsg(msg, '가입하는 중…');
   try {
     await post('/api/auth/register', { username, password, email: $('#suRegEmail').value, nickname: $('#suNick').value });
+  } catch(err){ dlgMsg(msg, err.message, true); btn.disabled = false; return; }
+  // 가입은 끝났다. 가입이 이메일 인증 표시를 지워서, 여기서 다시 가입하기를 누르면 인증하지 않았다고 나온다. 로그인 창으로 넘긴다.
+  try {
     await login(username, password);
     signupDlg.close(); toast('가입했어요');
-  } catch(err){ dlgMsg(msg, err.message, true); }
+  } catch(err){
+    signupDlg.close(); toast('가입은 끝났어요. 로그인해 주세요');
+    $('#loginU').value = username; loginDlg.showModal(); $('#loginP').focus();
+  }
   btn.disabled = false;
 });
 // 로그인·로그아웃이나 만료로 인증이 바뀌면 다시 그린다(auth.js).
@@ -213,12 +222,12 @@ function loadingNode(){
 async function viewHome(){
   $('#app').innerHTML = `<section class="panel">
       <div class="tabs" role="tablist">
-        <button type="button" class="on" data-tab="file">파일</button>
-        <button type="button" data-tab="text">텍스트</button>
+        <button type="button" class="on" data-tab="file" role="tab" aria-selected="true">파일</button>
+        <button type="button" data-tab="text" role="tab" aria-selected="false">텍스트</button>
       </div>
       <form id="upForm" class="stack">
         <div data-pane="file">
-          <input type="file" id="upFile" accept=".pdf,.hwp,.hwpx,.txt,.md">
+          <input type="file" id="upFile" accept=".pdf,.hwp,.hwpx,.txt,.md" aria-label="올릴 파일">
           <p class="muted" style="margin:.4rem 0 0">PDF·HWP·HWPX·TXT·MD 파일을 20MB, 300쪽까지 올릴 수 있어요. PDF의 표는 줄글로 풀릴 수 있어요.</p>
         </div>
         <div data-pane="text" hidden>
@@ -234,7 +243,10 @@ async function viewHome(){
   let tab = 'file';
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
     tab = b.dataset.tab;
-    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.tabs button').forEach(x => {
+      x.classList.toggle('on', x === b);
+      x.setAttribute('aria-selected', x === b);
+    });
     document.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== tab);
   });
   const form = $('#upForm'), btn = $('#upBtn');
@@ -282,9 +294,11 @@ function solveButton(s){
 function histRow(s){
   const meta = s.questionStatus === 'READY' ? `문제 ${s.questionCount}개 · 틀린 문제 ${s.wrongCount}개` : '';
   return `<div class="card">
-      <a class="title" href="#/sources/${s.id}"><span class="date">${day(s.createdAt)}</span> - ${esc(s.title)}</a>
-      ${meta ? `<div class="muted">${meta}</div>` : ''}
-      <div class="row">${solveButton(s)}<span class="spacer"></span><button class="btn" data-del="${s.id}" data-title="${esc(s.title)}">삭제</button></div>
+      <div class="info">
+        <a class="title" href="#/sources/${s.id}"><span class="date">${day(s.createdAt)}</span> - ${esc(s.title)}</a>
+        ${meta ? `<div class="muted">${meta}</div>` : ''}
+      </div>
+      <div class="row acts">${solveButton(s)}<span class="spacer"></span><button class="btn" data-del="${s.id}" data-title="${esc(s.title)}">삭제</button></div>
     </div>`;
 }
 async function removeSource(id, title){
@@ -357,7 +371,7 @@ async function viewSolve(id){
         <input type="text" id="ans" maxlength="200" autocomplete="off" placeholder="문서에 나온 용어로 답해 보세요">
         <div class="row"><button class="btn primary" type="submit">확인</button><button class="btn" type="button" id="skip">모르겠어요</button></div>
       </form>
-      <div id="after"></div>`;
+      <div id="after" aria-live="polite"></div>`;
     const input = $('#ans');
     input.focus();
     const submit = async value => {
