@@ -33,6 +33,9 @@ public class StudyQuestion {
     @Column(nullable = false, length = 500)
     private String question;
 
+    @Column(nullable = false, length = 100)
+    private String answer;
+
     @Column(nullable = false, length = 1000)
     private String evidence;
 
@@ -44,15 +47,18 @@ public class StudyQuestion {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    /** 근거가 자료에 그대로 있어야 만들어진다. */
-    public static StudyQuestion create(StudySource source, String question, String evidence, LocalDateTime now) {
-        if (!EvidenceVerifier.isQuoted(source.getContent(), evidence)) {
+    /** 근거가 자료에, 정답 용어가 근거에 그대로 있어야 만들어진다. */
+    public static StudyQuestion create(StudySource source, String question, String answer, String evidence,
+                                       LocalDateTime now) {
+        if (!EvidenceVerifier.isQuoted(source.getContent(), evidence)
+            || !EvidenceVerifier.normalize(evidence).contains(EvidenceVerifier.normalize(answer))) {
             throw new CustomException(StudyErrorCode.EVIDENCE_NOT_IN_SOURCE);
         }
         StudyQuestion created = new StudyQuestion();
         created.sourceId = source.getId();
         created.ownerAccountId = source.getOwnerAccountId();
         created.question = question;
+        created.answer = answer;
         created.evidence = evidence;
         created.createdAt = now;
         return created;

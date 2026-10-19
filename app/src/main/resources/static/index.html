@@ -207,7 +207,7 @@ function render(s){
     return;
   }
   el.innerHTML = s.questions.length
-    ? `<div class="cards">${s.questions.map(q => `<div class="card"><h3>${esc(q.question)}</h3><div class="evidence">${esc(q.evidence)}</div></div>`).join('')}</div>`
+    ? `<div class="cards">${s.questions.map(q => `<div class="card"><h3>${esc(q.question)}</h3><div class="muted">정답 · ${esc(q.answer)}</div><div class="evidence">${esc(q.evidence)}</div></div>`).join('')}</div>`
     : `<div class="empty">${esc(s.emptyReason || '아직 문제가 없어요.')}</div>`;
 }
 

@@ -3,7 +3,7 @@ package dev.iamrat.study.application;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.core.study.QuestionDraft;
 import dev.iamrat.core.study.StudyAssistant;
-import dev.iamrat.study.domain.EvidenceVerifier;
+import dev.iamrat.study.domain.QuestionDraftRules;
 import dev.iamrat.study.domain.StudyQuestion;
 import dev.iamrat.study.domain.StudyQuestionRepository;
 import dev.iamrat.study.domain.StudySource;
@@ -49,7 +49,7 @@ public class StudySourceService {
     ) {
     }
 
-    public record QuestionView(Long id, String question, String evidence) {
+    public record QuestionView(Long id, String question, String answer, String evidence) {
     }
 
     private final StudySourceRepository sourceRepository;
@@ -161,7 +161,8 @@ public class StudySourceService {
     public SourceDetail get(Long ownerAccountId, Long sourceId) {
         StudySource source = sourceRepository.getOwned(sourceId, ownerAccountId);
         List<QuestionView> questions = questionRepository.findBySourceIdOrderById(sourceId).stream()
-            .map(question -> new QuestionView(question.getId(), question.getQuestion(), question.getEvidence()))
+            .map(question -> new QuestionView(
+                question.getId(), question.getQuestion(), question.getAnswer(), question.getEvidence()))
             .toList();
         return new SourceDetail(source.getId(), source.getTitle(), source.getContent(),
             source.getQuestionStatus().name(), source.getDraftedQuestionCount(), source.getDiscardedQuestionCount(),
@@ -172,7 +173,7 @@ public class StudySourceService {
     private void generateQuestions(StudySource source) {
         String content = source.getContent();
         List<QuestionDraft> drafts = studyAssistant.draftQuestions(content, QUESTION_LIMIT);
-        List<QuestionDraft> usable = drafts.stream().filter(draft -> isUsable(content, draft)).toList();
+        List<QuestionDraft> usable = drafts.stream().filter(draft -> QuestionDraftRules.isUsable(content, draft)).toList();
         LocalDateTime now = now();
 
         transactionTemplate.executeWithoutResult(status -> {
@@ -182,7 +183,7 @@ public class StudySourceService {
                 return;
             }
             usable.stream().limit(QUESTION_LIMIT).forEach(draft -> questionRepository.save(
-                StudyQuestion.create(source, draft.question(), draft.evidence(), now)));
+                StudyQuestion.create(source, draft.question(), draft.answer(), draft.evidence(), now)));
             managed.questionsReady(drafts.size(), drafts.size() - usable.size());
         });
     }
@@ -197,13 +198,6 @@ public class StudySourceService {
             return "AI가 응답하지 않았어요. 잠시 뒤 다시 올려 주세요.";
         }
         return "AI가 낸 문제 " + drafted + "개가 문서와 맞지 않아 모두 뺐어요.";
-    }
-
-    // 길이 상한은 study_questions 컬럼 길이와 같다.
-    private static boolean isUsable(String content, QuestionDraft draft) {
-        return draft.question() != null && !draft.question().isBlank() && draft.question().length() <= 500
-            && draft.evidence() != null && draft.evidence().length() <= 1000
-            && EvidenceVerifier.isQuoted(content, draft.evidence());
     }
 
     private static String joinNotes(List<String> notes) {

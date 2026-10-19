@@ -39,7 +39,8 @@ public class StudyAssistantService implements StudyAssistant {
             promptResourceLoader.render(QUESTION_PROMPT_PATH, Map.of("limit", String.valueOf(limit))),
             "[자료]\n" + clip(content)
         );
-        return parseArray(response, node -> new QuestionDraft(text(node, "question"), text(node, "evidence")));
+        return parseArray(response, node -> new QuestionDraft(
+            text(node, "question"), text(node, "answer"), text(node, "evidence")));
     }
 
     private static String clip(String content) {

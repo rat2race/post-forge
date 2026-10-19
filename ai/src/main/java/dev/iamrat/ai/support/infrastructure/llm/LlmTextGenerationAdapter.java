@@ -52,7 +52,7 @@ public class LlmTextGenerationAdapter implements TextGenerationClient {
         } catch (RuntimeException exception) {
             metrics.recordDegraded();
 
-            log.warn("{} text generation unavailable; using fallback content. reason={}",
+            log.warn("{} text generation unavailable; returning no response. reason={}",
                 metrics.provider(), exception.getMessage());
 
             return null;

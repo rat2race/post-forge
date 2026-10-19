@@ -89,8 +89,8 @@ class StudyFlowTest {
     @DisplayName("LLM 질문 중 근거가 자료에 없는 것은 버리고 남은 질문만 저장한다")
     void keepsOnlyQuestionsWithVerbatimEvidence() {
         assistant.drafts = List.of(
-            new QuestionDraft("READ COMMITTED는 어떤 데이터를 읽나요?", "커밋된 데이터만 읽는다"),
-            new QuestionDraft("팬텀 리드는 왜 생기나요?", "범위 잠금이 없어서 팬텀 리드가 생긴다")
+            new QuestionDraft("READ COMMITTED는 어떤 데이터를 읽나요?", "커밋된 데이터", "커밋된 데이터만 읽는다"),
+            new QuestionDraft("팬텀 리드는 왜 생기나요?", "범위 잠금", "범위 잠금이 없어서 팬텀 리드가 생긴다")
         );
 
         Long sourceId = sources.create(me, "격리 수준", CONTENT);
@@ -100,6 +100,7 @@ class StudyFlowTest {
         assertThat(detail.discardedQuestionCount()).isEqualTo(1);
         assertThat(detail.questions()).extracting(QuestionView::question)
             .containsExactly("READ COMMITTED는 어떤 데이터를 읽나요?");
+        assertThat(detail.questions()).extracting(QuestionView::answer).containsExactly("커밋된 데이터");
     }
 
     @Test
@@ -116,7 +117,7 @@ class StudyFlowTest {
     @Test
     @DisplayName("근거는 자료에 있어도 문제가 너무 길어 쓸 수 없는 초안은 버린 수에 넣는다")
     void tooLongQuestionCountsAsDiscarded() {
-        assistant.drafts = List.of(new QuestionDraft("가".repeat(501), "커밋된 데이터만 읽는다"));
+        assistant.drafts = List.of(new QuestionDraft("가".repeat(501), "커밋된 데이터", "커밋된 데이터만 읽는다"));
 
         Long sourceId = sources.create(me, "격리 수준", CONTENT);
 
@@ -129,8 +130,8 @@ class StudyFlowTest {
     @DisplayName("LLM 초안을 모두 버려서 0개가 되면 이유에 버린 수가 나온다")
     void emptyReasonMentionsDiscardedDrafts() {
         assistant.drafts = List.of(
-            new QuestionDraft("지어낸 문제", "자료에 없는 문장입니다"),
-            new QuestionDraft("또 지어낸 문제", "이것도 자료에 없는 문장")
+            new QuestionDraft("지어낸 문제", "없는 말", "자료에 없는 문장입니다"),
+            new QuestionDraft("또 지어낸 문제", "없는 말", "이것도 자료에 없는 문장")
         );
 
         Long sourceId = sources.create(me, "메모", "짧은 메모");
@@ -141,7 +142,7 @@ class StudyFlowTest {
     @Test
     @DisplayName("문제가 하나라도 있으면 0개 사유는 비어 있다")
     void noEmptyReasonWhenQuestionsExist() {
-        assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터만 읽는다"));
+        assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터", "커밋된 데이터만 읽는다"));
 
         Long sourceId = sources.create(me, "격리 수준", CONTENT);
 
@@ -164,9 +165,9 @@ class StudyFlowTest {
     @DisplayName("자료마다 LLM이 낸 초안 수와 버린 수를 남긴다")
     void sourceKeepsDraftedAndDiscardedCounts() {
         assistant.drafts = List.of(
-            new QuestionDraft("무엇을 읽나요?", "커밋된 데이터만 읽는다"),
-            new QuestionDraft("스냅샷은요?", "문장마다 새 스냅샷을 쓴다"),
-            new QuestionDraft("지어낸 문제", "자료에 없는 문장입니다")
+            new QuestionDraft("무엇을 읽나요?", "커밋된 데이터", "커밋된 데이터만 읽는다"),
+            new QuestionDraft("문장마다 무엇을 새로 쓰나요?", "스냅샷", "문장마다 새 스냅샷을 쓴다"),
+            new QuestionDraft("지어낸 문제", "없는 말", "자료에 없는 문장입니다")
         );
 
         Long sourceId = sources.create(me, "격리 수준", CONTENT);
@@ -179,7 +180,7 @@ class StudyFlowTest {
     @Test
     @DisplayName("재시작으로 생성이 끊겨 GENERATING에 머문 자료는 기동 직후 다시 생성한다")
     void resumesStuckGenerationWhenApplicationIsReady() {
-        assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터만 읽는다"));
+        assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터", "커밋된 데이터만 읽는다"));
         Long sourceId = sourceRepository.save(StudySource.create(me, "끊긴 자료", CONTENT, null, NOW)).getId();
         assertThat(sources.get(me, sourceId).questionStatus()).isEqualTo("GENERATING");
 
@@ -193,7 +194,7 @@ class StudyFlowTest {
     @Test
     @DisplayName("같은 자료의 생성이 두 번 맡겨져 차례로 돌아도(원래 작업과 기동 직후 복구) 문제는 한 번만 저장된다")
     void duplicateGenerationJobsSaveQuestionsOnce() {
-        assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터만 읽는다"));
+        assistant.drafts = List.of(new QuestionDraft("무엇을 읽나요?", "커밋된 데이터", "커밋된 데이터만 읽는다"));
         List<Runnable> queued = new ArrayList<>();
         StudySourceService queuedSources = new StudySourceService(
             sourceRepository, questionRepository, assistant, fileReader, transactionTemplate, queued::add, clock);

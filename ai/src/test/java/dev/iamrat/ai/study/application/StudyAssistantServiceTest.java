@@ -14,17 +14,17 @@ class StudyAssistantServiceTest {
     private final StudyAssistantService assistant = new StudyAssistantService(model, new PromptResourceLoader());
 
     @Test
-    @DisplayName("모델이 코드 블록과 군말을 덧붙여도 JSON 배열의 질문과 근거만 꺼낸다")
+    @DisplayName("모델이 코드 블록과 군말을 덧붙여도 JSON 배열의 질문·정답·근거만 꺼낸다")
     void extractsDraftsFromNoisyOutput() {
         model.response = """
             네, 문제를 만들었습니다.
             ```json
-            [{"question": "왜 두 번 읽은 결과가 다를 수 있나요?", "evidence": "문장마다 새 스냅샷을 쓴다", "level": 2}]
+            [{"question": "문장마다 무엇을 새로 쓰나요?", "answer": "스냅샷", "evidence": "문장마다 새 스냅샷을 쓴다", "level": 2}]
             ```
             """;
 
         assertThat(assistant.draftQuestions("자료", 3))
-            .containsExactly(new QuestionDraft("왜 두 번 읽은 결과가 다를 수 있나요?", "문장마다 새 스냅샷을 쓴다"));
+            .containsExactly(new QuestionDraft("문장마다 무엇을 새로 쓰나요?", "스냅샷", "문장마다 새 스냅샷을 쓴다"));
     }
 
     @Test

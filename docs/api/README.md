@@ -139,14 +139,15 @@
 | --- | --- |
 | `IdResponse` | `id` |
 | `SourceSummary` | `id`, `title`, `questionStatus`, `createdAt` |
-| `SourceDetail` | `id`, `title`, `content`, `questionStatus`, `draftedQuestionCount`(LLM이 낸 문제 초안 수), `discardedQuestionCount`(쓸 수 없어 버린 초안 수. 근거가 자료에 그대로 없거나 문제 500자·근거 1000자 상한을 넘은 것), `extractionNotes`(파일에서 글자를 뽑으며 놓친 것, 한 줄에 하나. 붙여넣기는 빈 목록), `questions`, `emptyReason`(생성이 끝나 `READY`인데 문제가 0개일 때의 이유. 생성 중이거나 문제가 있으면 null), `createdAt` |
-| `QuestionView` | `id`, `question`, `evidence` |
+| `SourceDetail` | `id`, `title`, `content`, `questionStatus`, `draftedQuestionCount`(LLM이 낸 문제 초안 수), `discardedQuestionCount`(쓸 수 없어 버린 초안 수. 아래 "남기는 조건"에 맞지 않은 것), `extractionNotes`(파일에서 글자를 뽑으며 놓친 것, 한 줄에 하나. 붙여넣기는 빈 목록), `questions`, `emptyReason`(생성이 끝나 `READY`인데 문제가 0개일 때의 이유. 생성 중이거나 문제가 있으면 null), `createdAt` |
+| `QuestionView` | `id`, `question`, `answer`(정답 용어), `evidence` |
 
 ### 규칙
 
 | 규칙 | 내용 |
 | --- | --- |
-| 문제 생성 | 자료 저장을 커밋한 뒤 메모리 실행기에서 LLM을 부른다. 근거가 자료에 그대로 없거나(공백·NFC 차이는 무시, 공백 정리 후 8자 이상) 길이 상한을 넘는 초안은 버리고 그 수를 남긴다. 남은 초안은 8개까지 저장한다. 초안이 0개면 `emptyReason`은 "AI가 응답하지 않았어요. 잠시 뒤 다시 올려 주세요."이고, 초안을 모두 버렸으면 버린 수를 알린다 |
+| 남기는 조건 | 넷을 모두 만족해야 남긴다. ① 문제가 비어 있지 않고 500자 이하 ② 근거가 1000자 이하이고 자료에 그대로 있다(공백·NFC 차이 무시, 공백 정리 후 8자 이상) ③ 정답이 비어 있지 않고 100자 이하이며 근거 안에 그대로 있다 ④ 문제 안에 정답이 없다(공백을 모두 지우고 소문자로 맞춰 비교) |
+| 문제 생성 | 자료 저장을 커밋한 뒤 메모리 실행기에서 LLM을 부른다. 남기는 조건에 맞지 않는 초안은 버리고 그 수를 남긴다. 남은 초안은 8개까지 저장한다. 초안이 0개면 `emptyReason`은 "AI가 응답하지 않았어요. 잠시 뒤 다시 올려 주세요."이고, 초안을 모두 버렸으면 버린 수를 알린다 |
 | 재시작 | 생성은 메모리 실행기에서 돌아 재시작하면 사라진다. 기동 직후 `GENERATING`에 머문 자료의 생성을 다시 맡긴다(인스턴스 하나 전제). 같은 자료의 생성이 두 번 돌아도 저장은 `GENERATING`일 때 한 번만 한다 |
 | 하루 상한 | 계정마다 오늘(Asia/Seoul) 만든 자료가 20개면 더 받지 않는다. 올릴 때마다 LLM을 한 번 부르기 때문이다. 세는 시점과 저장하는 시점 사이 경합으로 몇 개 넘을 수 있다 |
 | 글자 뽑기 | 형식은 파일 앞 바이트로 판별한다(PDF `%PDF-`, HWP OLE2 서명, HWPX는 zip이고 `mimetype`이 `application/hwp+zip`(다른 zip은 400)). 텍스트만 확장자(`.txt`·`.md`)로 고르고 UTF-8로 읽는다. 깨지면 MS949로 읽는다. PDF·HWP·HWPX는 별도 JVM 프로세스(힙 256MB, 30초, 외부 DTD·엔티티 차단, 앱 환경변수 없이)에서 읽고, 서버 전체에서 한 번에 하나만 변환한다(10초 기다려도 자리가 없으면 503). 표는 줄글로 풀고, 빠진 그림·표 수와 글자 없는 쪽(스캔일 수 있음)을 `extractionNotes`로 알린다. 원본 파일은 저장하지 않는다 |
