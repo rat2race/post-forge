@@ -25,39 +25,6 @@ class RedisGuardOperationsTest {
     private ValueOperations<String, String> valueOperations;
 
     @Test
-    @DisplayName("키가 없으면 마커와 TTL을 저장하고 true를 반환한다")
-    void markIfAbsent_whenNew_returnsTrue() {
-        RedisGuardOperations operations = new RedisGuardOperations(redisTemplate);
-        given(redisTemplate.opsForValue()).willReturn(valueOperations);
-        given(valueOperations.setIfAbsent("guard:cooldown:test", "1", 30L, TimeUnit.SECONDS))
-            .willReturn(true);
-
-        assertThat(operations.markIfAbsent("guard:cooldown:test", 30L)).isTrue();
-    }
-
-    @Test
-    @DisplayName("키가 이미 있으면 false를 반환한다")
-    void markIfAbsent_whenExisting_returnsFalse() {
-        RedisGuardOperations operations = new RedisGuardOperations(redisTemplate);
-        given(redisTemplate.opsForValue()).willReturn(valueOperations);
-        given(valueOperations.setIfAbsent("guard:cooldown:test", "1", 30L, TimeUnit.SECONDS))
-            .willReturn(false);
-
-        assertThat(operations.markIfAbsent("guard:cooldown:test", 30L)).isFalse();
-    }
-
-    @Test
-    @DisplayName("Redis가 null을 반환하면 false로 해석한다")
-    void markIfAbsent_whenRedisReturnsNull_returnsFalse() {
-        RedisGuardOperations operations = new RedisGuardOperations(redisTemplate);
-        given(redisTemplate.opsForValue()).willReturn(valueOperations);
-        given(valueOperations.setIfAbsent("guard:cooldown:test", "1", 30L, TimeUnit.SECONDS))
-            .willReturn(null);
-
-        assertThat(operations.markIfAbsent("guard:cooldown:test", 30L)).isFalse();
-    }
-
-    @Test
     @DisplayName("TTL 마커를 저장한다")
     void mark_setsMarkerWithTtl() {
         RedisGuardOperations operations = new RedisGuardOperations(redisTemplate);

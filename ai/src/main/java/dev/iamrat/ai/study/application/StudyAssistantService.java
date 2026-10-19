@@ -54,10 +54,7 @@ public class StudyAssistantService implements StudyAssistant {
             JsonNode array = JSON.readTree(response.substring(start, end + 1));
             List<T> items = new ArrayList<>();
             for (JsonNode node : array) {
-                T item = mapper.apply(node);
-                if (item != null) {
-                    items.add(item);
-                }
+                items.add(mapper.apply(node));
             }
             return items;
         } catch (JsonProcessingException e) {

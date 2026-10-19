@@ -26,12 +26,6 @@ public class RedisGuardOperations {
         return redisTemplate.execute(INCREMENT_WITH_EXPIRY, List.of(key), Long.toString(windowSeconds));
     }
 
-    public boolean markIfAbsent(String key, long ttlSeconds) {
-        Boolean marked = redisTemplate.opsForValue()
-            .setIfAbsent(key, MARKER_VALUE, ttlSeconds, TimeUnit.SECONDS);
-        return Boolean.TRUE.equals(marked);
-    }
-
     public void mark(String key, long ttlSeconds) {
         redisTemplate.opsForValue().set(key, MARKER_VALUE, ttlSeconds, TimeUnit.SECONDS);
     }
