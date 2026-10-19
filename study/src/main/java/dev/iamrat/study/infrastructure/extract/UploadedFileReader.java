@@ -1,0 +1,157 @@
+package dev.iamrat.study.infrastructure.extract;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.iamrat.core.global.exception.CustomException;
+import dev.iamrat.study.support.error.StudyErrorCode;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+/**
+ * 올린 파일에서 글자를 뽑는다. TXT·MD는 이 JVM에서 읽고, PDF·HWP·HWPX는 별도 JVM(ExtractMain)에서 읽는다.
+ * 변환 프로세스는 힙 256MB와 30초로 묶는다. 넘으면 그 프로세스만 끝난다.
+ * 압축 폭탄과 라이브러리의 무한 루프는 같은 JVM 안에서는 막을 수 없어서 이렇게 나눴다.
+ * 외부 DTD·엔티티 접근도 그 JVM에서만 끈다.
+ */
+@Slf4j
+@Component
+public class UploadedFileReader {
+
+    static final long MAX_FILE_BYTES = 20L * 1024 * 1024;
+    // -XX:+ExitOnOutOfMemoryError로 끝난 JVM의 종료 코드.
+    private static final int OUT_OF_MEMORY_EXIT = 3;
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final String childMainClass;
+    private final Duration timeout;
+    private final Duration busyWait;
+    // ponytail: 서버 전체에서 변환 하나. 인스턴스가 여럿이면 인스턴스마다 하나씩 돈다.
+    private final Semaphore converting = new Semaphore(1);
+
+    public UploadedFileReader() {
+        this(ExtractMain.class.getName(), Duration.ofSeconds(30), Duration.ofSeconds(10));
+    }
+
+    UploadedFileReader(String childMainClass, Duration timeout, Duration busyWait) {
+        this.childMainClass = childMainClass;
+        this.timeout = timeout;
+        this.busyWait = busyWait;
+    }
+
+    public ExtractedText read(String filename, byte[] bytes) {
+        if (bytes.length > MAX_FILE_BYTES) {
+            throw new CustomException(StudyErrorCode.FILE_TOO_LARGE);
+        }
+        FileFormat format = FileFormat.detect(filename, bytes);
+        if (format == FileFormat.TEXT) {
+            return PlainText.read(bytes);
+        }
+        if (!acquire()) {
+            throw new CustomException(StudyErrorCode.CONVERSION_BUSY);
+        }
+        try {
+            return convert(format, bytes);
+        } finally {
+            converting.release();
+        }
+    }
+
+    private boolean acquire() {
+        try {
+            return converting.tryAcquire(busyWait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private ExtractedText convert(FileFormat format, byte[] bytes) {
+        Path input = null;
+        Path output = null;
+        try {
+            input = Files.createTempFile("postforge-upload-", ".bin");
+            output = Files.createTempFile("postforge-extract-", ".json");
+            Files.write(input, bytes);
+            Process process = new ProcessBuilder(command(format, input, output))
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start();
+            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly().waitFor();
+                throw new CustomException(StudyErrorCode.CONVERSION_TIMEOUT);
+            }
+            if (process.exitValue() == OUT_OF_MEMORY_EXIT) {
+                throw new CustomException(StudyErrorCode.CONVERSION_MEMORY_LIMIT);
+            }
+            if (process.exitValue() != 0) {
+                log.warn("file conversion process failed. format={}, exit={}", format, process.exitValue());
+                throw new CustomException(StudyErrorCode.UNREADABLE_FILE);
+            }
+            return parse(format, Files.readAllBytes(output));
+        } catch (IOException e) {
+            log.warn("file conversion could not run. format={}, reason={}", format, e.getClass().getSimpleName());
+            throw new CustomException(StudyErrorCode.UNREADABLE_FILE);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new CustomException(StudyErrorCode.CONVERSION_TIMEOUT);
+        } finally {
+            deleteQuietly(input);
+            deleteQuietly(output);
+        }
+    }
+
+    private static ExtractedText parse(FileFormat format, byte[] json) throws IOException {
+        JsonNode result = JSON.readTree(json);
+        if (result.has("error")) {
+            log.info("file conversion rejected. format={}, error={}, detail={}",
+                format, result.get("error").asText(), result.path("detail").asText());
+            throw new CustomException(StudyErrorCode.valueOf(result.get("error").asText()));
+        }
+        List<String> notes = new ArrayList<>();
+        result.get("notes").forEach(note -> notes.add(note.asText()));
+        return new ExtractedText(result.get("text").asText(), notes);
+    }
+
+    /** 이 앱을 띄운 방식에 맞춰 변환 프로세스를 띄운다. 클래스 경로는 지금 JVM의 것을 그대로 쓴다. */
+    List<String> command(FileFormat format, Path input, Path output) {
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        List<String> command = new ArrayList<>(List.of(java,
+            "-Xmx256m", "-XX:+ExitOnOutOfMemoryError",
+            // HWPX를 읽는 SAX 파서가 외부 DTD·엔티티를 따라가지 않게 한다. 앱 JVM이 아니라 이 JVM에서만 켠다.
+            "-Djavax.xml.accessExternalDTD=", "-Djavax.xml.accessExternalSchema=",
+            "-cp", System.getProperty("java.class.path")));
+        if (launchedFromBootJar()) {
+            // java -jar app.jar(실행 jar)로 띄우면 클래스가 BOOT-INF 안에 있어서 -cp만으로는 못 찾는다.
+            command.add("-Dloader.main=" + childMainClass);
+            command.add("org.springframework.boot.loader.launch.PropertiesLauncher");
+        } else {
+            command.add(childMainClass);
+        }
+        command.addAll(List.of(format.name(), input.toString(), output.toString()));
+        return command;
+    }
+
+    private static boolean launchedFromBootJar() {
+        return UploadedFileReader.class.getClassLoader().getClass().getName()
+            .startsWith("org.springframework.boot.loader");
+    }
+
+    private static void deleteQuietly(Path path) {
+        if (path == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            log.warn("temporary upload file was not deleted. path={}", path.getFileName());
+        }
+    }
+}
