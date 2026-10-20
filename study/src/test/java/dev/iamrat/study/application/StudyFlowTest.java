@@ -147,6 +147,18 @@ class StudyFlowTest {
     }
 
     @Test
+    @DisplayName("문제에 정답이 보이는 초안은 빈칸 문제로 바꿔 저장하고 버린 수에 넣지 않는다")
+    void savesClozeInsteadOfQuestionThatShowsAnswer() {
+        assistant.drafts = List.of(new QuestionDraft("커밋된 데이터는 무엇인가요?", "커밋된 데이터", "커밋된 데이터만 읽는다"));
+
+        Long sourceId = sources.create(me, "격리 수준", CONTENT);
+
+        SourceDetail detail = sources.get(me, sourceId);
+        assertThat(detail.discardedQuestionCount()).isZero();
+        assertThat(detail.questions()).extracting(QuestionView::question).containsExactly("____만 읽는다");
+    }
+
+    @Test
     @DisplayName("LLM 초안을 모두 버려서 0개가 되면 이유에 버린 수가 나온다")
     void emptyReasonMentionsDiscardedDrafts() {
         assistant.drafts = List.of(

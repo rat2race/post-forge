@@ -243,7 +243,7 @@ public class StudySourceService {
         if (Thread.currentThread().isInterrupted()) {
             return;
         }
-        List<QuestionDraft> usable = drafts.stream().filter(draft -> QuestionDraftRules.isUsable(content, draft)).toList();
+        List<QuestionDraft> usable = drafts.stream().flatMap(draft -> QuestionDraftRules.keep(content, draft).stream()).toList();
         LocalDateTime now = now();
 
         transactionTemplate.executeWithoutResult(status -> {
