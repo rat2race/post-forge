@@ -35,6 +35,12 @@ class AnswerMatcherTest {
     }
 
     @Test
+    @DisplayName("전각 영문은 보통 글자와 같은 용어다 — 문서에 ＭＶＣＣ로 적혀도 MVCC로 맞힌다")
+    void matchesFullWidthTerm() {
+        assertThat(AnswerMatcher.matches("MVCC", "ＭＶＣＣ")).isTrue();
+    }
+
+    @Test
     @DisplayName("조사가 붙은 답은 문서의 용어가 아니므로 틀리다")
     void rejectsTrailingParticle() {
         assertThat(AnswerMatcher.matches("격리 수준이", "격리 수준")).isFalse();
