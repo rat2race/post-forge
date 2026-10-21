@@ -5,8 +5,6 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.iamrat.auth.account.application.AccountCommandService;
 import dev.iamrat.auth.account.domain.Account;
 import dev.iamrat.auth.security.infrastructure.principal.AccountAuthorityMapper;
@@ -17,8 +15,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -28,6 +26,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** 실제 보안·예외 처리 구성으로 파일 업로드 엔드포인트를 부른다. */
 @Tag("integration")
@@ -78,7 +78,7 @@ class StudyUploadEndpointTest {
 
         JsonNode detail = objectMapper.readTree(mockMvc.perform(get("/api/study/sources/{id}", id).header(AUTHORIZATION, bearer))
             .andReturn().getResponse().getContentAsString());
-        assertThat(detail.get("title").asText()).isEqualTo("격리 수준");
+        assertThat(detail.get("title").asString()).isEqualTo("격리 수준");
     }
 
     @Test

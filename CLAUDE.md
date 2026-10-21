@@ -14,7 +14,7 @@ Gradle modular monolith. 의존성 허용 표와 새 코드 배치 기준은 [mo
 | `support` | 공통 Spring 인프라 (`@Configuration`, advice, redis/persistence helper) |
 | `app` | 조립 + 실행 |
 | `auth` | 로그인, refresh token rotation |
-| `ai` | LLM 호출(`TextGenerationClient`, 프롬프트)과 `study`(학습 문제 초안) |
+| `ai` | LLM 호출(`TextGenerationClient`, 프롬프트)과 `study`(학습 문제 초안). 연결은 Spring AI 자동 구성(`spring.ai.openai.*`)이 만든다 |
 | `study` | 사용자 자료 학습: 근거가 검증된 문제 (`/`) |
 
 이전 제품 기능을 제거한 배경은 [ADR-004](docs/decisions/adr-004-scope-reduction.md)에 이력으로 보존한다. 새 작업의 범위는 현재 제품 정의와 실제 코드에서 판단한다.

@@ -1,8 +1,5 @@
 package dev.iamrat.ai.study.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.iamrat.ai.support.application.TextGenerationClient;
 import dev.iamrat.ai.support.prompt.PromptResourceLoader;
 import dev.iamrat.core.study.QuestionDraft;
@@ -14,6 +11,9 @@ import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 학습 자료로 질문 초안을 만든다. 보낼 글자의 크기는 호출하는 쪽(study의 ExcerptPicker)이 정한다.
@@ -57,7 +57,7 @@ public class StudyAssistantService implements StudyAssistant {
                 items.add(mapper.apply(node));
             }
             return items;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("study assistant output is not a JSON array. reason={}", e.getOriginalMessage());
             return List.of();
         }
@@ -65,6 +65,6 @@ public class StudyAssistantService implements StudyAssistant {
 
     private static String text(JsonNode node, String field) {
         JsonNode value = node.get(field);
-        return value == null || !value.isTextual() ? null : value.asText();
+        return value == null || !value.isString() ? null : value.asString();
     }
 }

@@ -1,7 +1,5 @@
 package dev.iamrat.study.infrastructure.extract;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.support.error.StudyErrorCode;
@@ -16,6 +14,9 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 올린 파일에서 글자를 뽑는다. TXT·MD는 이 JVM에서 읽고, PDF·HWP·HWPX는 별도 JVM(ExtractMain)에서 읽는다.
@@ -114,7 +115,7 @@ public class UploadedFileReader {
                 throw new CustomException(StudyErrorCode.TEXT_TOO_LONG);
             }
             return parse(format, Files.readAllBytes(output));
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.warn("file conversion could not run. format={}, reason={}", format, e.getClass().getSimpleName());
             throw new CustomException(StudyErrorCode.UNREADABLE_FILE);
         } catch (InterruptedException e) {
@@ -130,16 +131,16 @@ public class UploadedFileReader {
         }
     }
 
-    private static ExtractedText parse(FileFormat format, byte[] json) throws IOException {
+    private static ExtractedText parse(FileFormat format, byte[] json) {
         JsonNode result = JSON.readTree(json);
         if (result.has("error")) {
             log.info("file conversion rejected. format={}, error={}, detail={}",
-                format, result.get("error").asText(), result.path("detail").asText());
-            throw new CustomException(StudyErrorCode.valueOf(result.get("error").asText()));
+                format, result.get("error").asString(), result.path("detail").asString());
+            throw new CustomException(StudyErrorCode.valueOf(result.get("error").asString()));
         }
         List<String> notes = new ArrayList<>();
-        result.get("notes").forEach(note -> notes.add(note.asText()));
-        return new ExtractedText(result.get("text").asText(), notes);
+        result.get("notes").forEach(note -> notes.add(note.asString()));
+        return new ExtractedText(result.get("text").asString(), notes);
     }
 
     /** 이 앱을 띄운 방식에 맞춰 변환 프로세스를 띄운다. 클래스 경로는 지금 JVM의 것을 그대로 쓴다. */

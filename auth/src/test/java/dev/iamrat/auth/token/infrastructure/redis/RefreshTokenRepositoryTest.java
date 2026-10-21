@@ -8,7 +8,7 @@ import static org.mockito.Mockito.verify;
 import dev.iamrat.auth.support.error.AuthErrorCode;
 import dev.iamrat.auth.token.application.TokenLifetimeSettings;
 import dev.iamrat.core.global.exception.CustomException;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -71,7 +71,7 @@ class RefreshTokenRepositoryTest {
 
         refreshTokenRepository.save(1L, "refresh-token");
 
-        verify(valueOperations).set("refresh_token:1", "refresh-token", 7L, TimeUnit.DAYS);
+        verify(valueOperations).set("refresh_token:1", "refresh-token", Duration.ofDays(7));
     }
 
     @Test

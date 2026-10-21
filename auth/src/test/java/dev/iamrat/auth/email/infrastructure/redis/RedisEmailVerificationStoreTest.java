@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -35,7 +35,7 @@ class RedisEmailVerificationStoreTest {
 
         redisEmailVerificationStore.saveToken("token", "tester@test.com");
 
-        verify(valueOperations).set("email_verify_token:token", "tester@test.com", 30L, TimeUnit.MINUTES);
+        verify(valueOperations).set("email_verify_token:token", "tester@test.com", Duration.ofMinutes(30));
     }
 
     @Test
@@ -54,7 +54,7 @@ class RedisEmailVerificationStoreTest {
 
         redisEmailVerificationStore.markVerified("tester@test.com");
 
-        verify(valueOperations).set("email_verified:tester@test.com", "true", 1L, TimeUnit.HOURS);
+        verify(valueOperations).set("email_verified:tester@test.com", "true", Duration.ofHours(1));
     }
 
     @Test

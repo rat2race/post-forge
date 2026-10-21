@@ -88,6 +88,16 @@ class UploadedFileReaderTest {
     }
 
     @Test
+    @DisplayName("변환 결과 파일이 JSON으로 읽히지 않으면 읽을 수 없는 파일로 알린다")
+    void rejectsMalformedChildOutputAsUnreadable() throws Exception {
+        UploadedFileReader broken = new UploadedFileReader(BrokenOutputMain.class.getName(), Duration.ofSeconds(20), Duration.ofSeconds(1));
+
+        assertThatThrownBy(() -> broken.read("broken.pdf", PdfFixtures.pages("x")))
+            .extracting(e -> ((CustomException) e).getErrorCode())
+            .isEqualTo(StudyErrorCode.UNREADABLE_FILE);
+    }
+
+    @Test
     @DisplayName("시간 안에 끝나지 않는 변환은 프로세스를 끝내고 알린다")
     void killsChildOnTimeout() throws Exception {
         UploadedFileReader slow = new UploadedFileReader(SleepingMain.class.getName(), Duration.ofSeconds(2), Duration.ofSeconds(1));

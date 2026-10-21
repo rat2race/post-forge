@@ -1,12 +1,11 @@
 package dev.iamrat.study.infrastructure.extract;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.study.domain.StudySource;
 import dev.iamrat.study.support.error.StudyErrorCode;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 변환 프로세스의 진입점. UploadedFileReader가 별도 JVM으로 띄운다.
@@ -21,7 +20,7 @@ public final class ExtractMain {
     private ExtractMain() {
     }
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) {
         FileFormat format = FileFormat.valueOf(args[0]);
         Path input = Path.of(args[1]);
         Path output = Path.of(args[2]);

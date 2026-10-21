@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class RedisGuardOperationsTest {
 
         operations.mark("guard:lock:test", 300L);
 
-        verify(valueOperations).set("guard:lock:test", "1", 300L, TimeUnit.SECONDS);
+        verify(valueOperations).set("guard:lock:test", "1", Duration.ofSeconds(300));
     }
 
     @Test

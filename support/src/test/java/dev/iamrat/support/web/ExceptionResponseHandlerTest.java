@@ -129,7 +129,7 @@ class ExceptionResponseHandlerTest {
     @Test
     @DisplayName("없는 정적 리소스는 500이 아니라 404로 응답한다")
     void handleNoResourceFoundException_returnsNotFound() {
-        NoResourceFoundException exception = new NoResourceFoundException(HttpMethod.GET, "/favicon.ico");
+        NoResourceFoundException exception = new NoResourceFoundException(HttpMethod.GET, "/favicon.ico", "favicon.ico");
 
         ResponseEntity<ErrorResponse> response = handler.handleNoResourceFoundException(exception);
 

@@ -5,7 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -39,8 +39,7 @@ class RedisOAuth2CodeStoreTest {
         verify(valueOperations).set(
             "oauth2_code:exchange-code",
             "1",
-            60L,
-            TimeUnit.SECONDS
+            Duration.ofSeconds(60)
         );
     }
 

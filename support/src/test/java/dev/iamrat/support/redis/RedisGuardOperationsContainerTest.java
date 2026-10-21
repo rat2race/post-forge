@@ -2,7 +2,6 @@ package dev.iamrat.support.redis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
@@ -12,7 +11,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -23,6 +21,7 @@ import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.types.Expiration;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -55,7 +54,7 @@ class RedisGuardOperationsContainerTest {
     void expireFailureDoesNotLeaveCounterWithoutTtl() {
         RedisTemplate<String, String> failingExpire = spy(redisTemplate);
         doThrow(new RedisSystemException("만료 설정 중 연결이 끊겼다", null))
-            .when(failingExpire).expire(anyString(), anyLong(), any(TimeUnit.class));
+            .when(failingExpire).expire(anyString(), any(Expiration.class));
         String key = "guard:test:" + UUID.randomUUID();
 
         try {
