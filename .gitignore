@@ -43,3 +43,6 @@ docker
 # agent/tool local state
 .omc/
 docker-build/
+
+# 측정용 배포·시드 파일
+perf/
