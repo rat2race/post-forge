@@ -14,6 +14,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificationExecutor<Post> {
 
+    char LIKE_ESCAPE = '\\';
+
     @Modifying
     @Query("UPDATE Post p SET p.views = :views WHERE p.id = :id")
     void updateViews(@Param("id") Long id, @Param("views") long views);
@@ -33,11 +35,15 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
             if (keyword == null || keyword.isBlank()) {
                 return criteriaBuilder.conjunction();
             }
-            String pattern = "%" + keyword.toLowerCase(Locale.ROOT) + "%";
+            String pattern = "%" + escapeLike(keyword.toLowerCase(Locale.ROOT)) + "%";
             return criteriaBuilder.or(
-                criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), pattern),
-                criteriaBuilder.like(criteriaBuilder.lower(root.get("content")), pattern)
+                criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), pattern, LIKE_ESCAPE),
+                criteriaBuilder.like(criteriaBuilder.lower(root.get("content")), pattern, LIKE_ESCAPE)
             );
         };
+    }
+
+    private static String escapeLike(String keyword) {
+        return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }
