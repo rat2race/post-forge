@@ -20,7 +20,7 @@ Gradle modular monolith. 모듈 사이 의존은 각 모듈 `build.gradle`의 `i
 
 ## 작업 규칙
 
-- 커밋 메시지는 한국어, `type(scope): 요약`.
+- 브랜치 생성, 커밋, PR 작성 전에 [Git 컨벤션](docs/git-convention.md)을 읽고 따른다.
 - 문서가 코드보다 오래 살아남지 않게 한다 — 동작을 바꾸면 해당 문서를 같은 커밋에서 고친다.
 - 코드 보존을 위한 주석·비활성 코드는 남기지 않는다.
 
