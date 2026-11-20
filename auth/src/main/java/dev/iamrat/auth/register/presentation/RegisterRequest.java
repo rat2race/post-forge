@@ -1,6 +1,7 @@
 package dev.iamrat.auth.register.presentation;
 
 import dev.iamrat.auth.register.application.RegisterCommand;
+import dev.iamrat.core.account.PasswordRule;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -13,9 +14,8 @@ public record RegisterRequest(
     String username,
 
     @NotBlank(message = "비밀번호는 필수입니다")
-    @Size(min = 8, message = "비밀번호는 최소 8자 이상이어야 합니다")
-    @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]+$",
-        message = "비밀번호는 대소문자, 숫자, 특수문자를 포함해야 합니다")
+    @Size(min = PasswordRule.MIN_LENGTH, max = PasswordRule.MAX_LENGTH, message = PasswordRule.LENGTH_MESSAGE)
+    @Pattern(regexp = PasswordRule.PATTERN, message = PasswordRule.PATTERN_MESSAGE)
     String password,
 
     @NotBlank(message = "이메일은 필수입니다")

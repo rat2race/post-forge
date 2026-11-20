@@ -112,7 +112,7 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | --- | --- | --- |
 | `SendEmailRequest.email` | 필수, email 형식; trim·lowercase 정규화 | 인증 링크의 수신자이자 verified-email key |
 | `RegisterRequest.username` | 필수, 4~20자 영문·숫자 | local 로그인 식별자 |
-| `RegisterRequest.password` | 필수, 최소 8자, 영문 대·소문자·숫자·`@$!%*?&`만 쓸 수 있고 각각 1자 이상 포함. 그 밖의 문자(`#`, 공백, 한글 등)가 있으면 `400 VALIDATION_ERROR` | local 계정 자격 증명 강도 보장 |
+| `RegisterRequest.password` | 필수, 8~72자, 영문 대·소문자·숫자·`@$!%*?&`만 쓸 수 있고 각각 1자 이상 포함. 그 밖의 문자(`#`, 공백, 한글 등)가 있으면 `400 VALIDATION_ERROR` | local 계정 자격 증명 강도 보장 |
 | `RegisterRequest.email` | 필수, email 형식 | 사전 인증 완료 여부와 계정 연락처 확인 |
 | `RegisterRequest.nickname` | 필수, 2~20자 한글·영문·숫자·`_` | 게시글·댓글에 노출할 고유 표시명 |
 | `LoginRequest.username` | 필수, 4~20자 영문·숫자 | 인증할 local 계정 조회 |
@@ -120,7 +120,7 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | `OAuth2ExchangeRequest.code` | 필수 | OAuth 성공 handler가 만든 일회용 교환 자격 증명 |
 | `AccountUpdateRequest.nickname` | 필수, 2~20자 한글·영문·숫자·`_` | 변경할 공개 표시명 |
 | `PasswordUpdateRequest.currentPassword` | 필수 | 변경 요청자 본인 확인 |
-| `PasswordUpdateRequest.newPassword` | 필수, 8~100자 | 새 password hash의 원문 |
+| `PasswordUpdateRequest.newPassword` | 필수, `RegisterRequest.password`와 같은 규칙 | 새 password hash의 원문 |
 
 ### 응답 DTO
 
@@ -191,7 +191,7 @@ Board의 게시글·댓글 path ID는 `\d+` 경로만 매핑한다. 숫자가 �
 | `CommentRequest.content` | 필수, 2~500자, 위험 HTML 패턴 차단 | 댓글 본문 |
 | `ProfileNicknameUpdateRequest.nickname` | 필수, 2~20자 한글·영문·숫자·`_` | 변경할 공개 표시명 |
 | `ProfilePasswordUpdateRequest.currentPassword` | 필수 | 본인 확인 |
-| `ProfilePasswordUpdateRequest.newPassword` | 필수, 8~100자 | 새 password hash 입력 |
+| `ProfilePasswordUpdateRequest.newPassword` | 필수, `RegisterRequest.password`와 같은 규칙 | 새 password hash 입력 |
 
 ### 응답 DTO
 
