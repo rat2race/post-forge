@@ -55,8 +55,8 @@ public class TokenService {
         );
         String newRefreshToken = tokenIssuer.generateRefreshToken(accountId);
 
-        refreshTokenStore.save(accountId, newRefreshToken);
-        
+        refreshTokenStore.rotate(accountId, refreshToken, newRefreshToken);
+
         return TokenIssueResult.builder()
             .grantType("Bearer")
             .accessToken(newAccessToken)

@@ -7,13 +7,21 @@ import dev.iamrat.core.global.exception.CustomException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class RefreshTokenRepository implements RefreshTokenStore {
+    private static final DefaultRedisScript<Long> ROTATE = new DefaultRedisScript<>(
+        "if redis.call('GET', KEYS[1]) == ARGV[1] then "
+            + "redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 "
+            + "end return 0",
+        Long.class);
+
     private final TokenLifetimeSettings tokenLifetimeSettings;
     private final RedisTemplate<String, String> redisTemplate;
 
@@ -38,6 +46,20 @@ public class RefreshTokenRepository implements RefreshTokenStore {
             refreshToken,
             Duration.ofDays(tokenLifetimeSettings.refreshTokenValidityDays())
         );
+    }
+
+    @Override
+    public void rotate(Long accountId, String currentToken, String newToken) {
+        Long rotated = redisTemplate.execute(
+            ROTATE,
+            List.of(RefreshTokenRedisKeys.refreshTokenKey(accountId)),
+            currentToken,
+            newToken,
+            Long.toString(Duration.ofDays(tokenLifetimeSettings.refreshTokenValidityDays()).toSeconds())
+        );
+        if (rotated == null || rotated != 1L) {
+            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
+        }
     }
 
     @Override
