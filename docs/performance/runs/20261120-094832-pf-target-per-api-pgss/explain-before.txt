@@ -1,0 +1,146 @@
+Timing is on.
+              now              
+-------------------------------
+ 2026-11-20 13:47:19.937934+00
+(1 row)
+
+Time: 0.962 ms
+### Q1 list_deep 본문
+                                                                               QUERY PLAN                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=117357.88..117362.57 rows=20 width=1502) (actual time=1006.916..1006.930 rows=20.00 loops=1)
+   Buffers: shared hit=104 read=102355
+   I/O Timings: shared read=880.243
+   ->  Index Scan Backward using idx_posts_created_at on posts p1_0  (cost=0.42..234716.50 rows=1000005 width=1502) (actual time=0.088..989.246 rows=500020.00 loops=1)
+         Index Searches: 1
+         Buffers: shared hit=104 read=102355
+         I/O Timings: shared read=880.243
+ Planning:
+   Buffers: shared hit=134 read=3
+   I/O Timings: shared read=0.094
+ Planning Time: 1.433 ms
+ JIT:
+   Functions: 4
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 0.161 ms (Deform 0.064 ms), Inlining 0.000 ms, Optimization 0.301 ms, Emission 4.427 ms, Total 4.889 ms
+ Execution Time: 1037.146 ms
+(16 rows)
+
+Time: 1040.967 ms (00:01.041)
+### Q2 count
+                                                                               QUERY PLAN                                                                                
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=22194.03..22194.03 rows=1 width=8) (actual time=97.085..99.993 rows=1.00 loops=1)
+   Buffers: shared hit=15 read=2744
+   I/O Timings: shared read=47.887
+   ->  Gather  (cost=22193.81..22194.02 rows=2 width=8) (actual time=96.980..99.985 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=15 read=2744
+         I/O Timings: shared read=47.887
+         ->  Partial Aggregate  (cost=21193.81..21193.82 rows=1 width=8) (actual time=83.246..83.246 rows=1.00 loops=3)
+               Buffers: shared hit=15 read=2744
+               I/O Timings: shared read=47.887
+               ->  Parallel Index Only Scan using posts_pkey on posts p1_0  (cost=0.42..20152.14 rows=416669 width=8) (actual time=0.059..70.484 rows=333333.33 loops=3)
+                     Heap Fetches: 5
+                     Index Searches: 1
+                     Buffers: shared hit=15 read=2744
+                     I/O Timings: shared read=47.887
+ Planning:
+   Buffers: shared hit=2 read=7
+   I/O Timings: shared read=0.090
+ Planning Time: 0.171 ms
+ Execution Time: 100.020 ms
+(21 rows)
+
+Time: 100.697 ms
+### Q3 search count
+                                                                  QUERY PLAN                                                                   
+-----------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=209334.80..209334.81 rows=1 width=8) (actual time=480.621..481.902 rows=1.00 loops=1)
+   Buffers: shared hit=12924 read=187077
+   I/O Timings: shared read=836.425
+   ->  Gather  (cost=209334.58..209334.79 rows=2 width=8) (actual time=480.608..481.892 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=12924 read=187077
+         I/O Timings: shared read=836.425
+         ->  Partial Aggregate  (cost=208334.58..208334.59 rows=1 width=8) (actual time=466.363..466.363 rows=1.00 loops=3)
+               Buffers: shared hit=12924 read=187077
+               I/O Timings: shared read=836.425
+               ->  Parallel Seq Scan on posts p1_0  (cost=0.00..208334.38 rows=83 width=8) (actual time=4.251..452.312 rows=333333.33 loops=3)
+                     Filter: ((lower((title)::text) ~~ '%측정용%'::text) OR (lower((content)::text) ~~ '%측정용%'::text))
+                     Buffers: shared hit=12924 read=187077
+                     I/O Timings: shared read=836.425
+ Planning Time: 0.127 ms
+ JIT:
+   Functions: 17
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 0.890 ms (Deform 0.265 ms), Inlining 0.000 ms, Optimization 0.964 ms, Emission 9.829 ms, Total 11.683 ms
+ Execution Time: 482.330 ms
+(21 rows)
+
+Time: 483.809 ms
+### Q4 search 본문
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..24472.04 rows=20 width=1502) (actual time=0.064..0.085 rows=20.00 loops=1)
+   Buffers: shared hit=2 read=6
+   I/O Timings: shared read=0.055
+   ->  Index Scan Backward using idx_posts_created_at on posts p1_0  (cost=0.42..244716.55 rows=200 width=1502) (actual time=0.063..0.084 rows=20.00 loops=1)
+         Filter: ((lower((title)::text) ~~ '%측정용%'::text) OR (lower((content)::text) ~~ '%측정용%'::text))
+         Index Searches: 1
+         Buffers: shared hit=2 read=6
+         I/O Timings: shared read=0.055
+ Planning Time: 0.057 ms
+ Execution Time: 0.094 ms
+(10 rows)
+
+Time: 0.553 ms
+### Q5 list_first 본문
+                                                                            QUERY PLAN                                                                             
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=23.90..28.59 rows=20 width=1502) (actual time=0.089..0.106 rows=20.00 loops=1)
+   Buffers: shared hit=8 read=21
+   I/O Timings: shared read=0.043
+   ->  Index Scan Backward using idx_posts_created_at on posts p1_0  (cost=0.42..234716.50 rows=1000005 width=1502) (actual time=0.003..0.103 rows=120.00 loops=1)
+         Index Searches: 1
+         Buffers: shared hit=8 read=21
+         I/O Timings: shared read=0.043
+ Planning Time: 0.018 ms
+ Execution Time: 0.110 ms
+(9 rows)
+
+Time: 0.324 ms
+### 데이터 모양
+  count  
+---------
+ 1000000
+(1 row)
+
+Time: 73.046 ms
+            min             |            max             
+----------------------------+----------------------------
+ 2024-12-25 15:57:21.909681 | 2026-11-20 02:36:21.568817
+(1 row)
+
+Time: 0.438 ms
+ avg | max 
+-----+-----
+ 600 | 600
+(1 row)
+
+Time: 769.948 ms
+ count 
+-------
+    11
+(1 row)
+
+Time: 287.806 ms
+   id    |       title       |                                                 left                                                 
+---------+-------------------+------------------------------------------------------------------------------------------------------
+ 1000000 | 측정용 글 1000000 | 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 
+  999999 | 측정용 글 999999  | 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 
+(2 rows)
+
+Time: 0.923 ms

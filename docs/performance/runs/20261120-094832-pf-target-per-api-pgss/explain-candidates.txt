@@ -1,0 +1,261 @@
+Timing is on.
+BEGIN
+Time: 0.144 ms
+### B1 선택적인 검색어, 지금 구조 (count / 본문)
+                                                                  QUERY PLAN                                                                  
+----------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=209334.80..209334.81 rows=1 width=8) (actual time=1982.266..1987.021 rows=1.00 loops=1)
+   Buffers: shared hit=8877 read=191124
+   I/O Timings: shared read=265.200
+   ->  Gather  (cost=209334.58..209334.79 rows=2 width=8) (actual time=1982.201..1987.001 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=8877 read=191124
+         I/O Timings: shared read=265.200
+         ->  Partial Aggregate  (cost=208334.58..208334.59 rows=1 width=8) (actual time=1973.629..1973.630 rows=1.00 loops=3)
+               Buffers: shared hit=8877 read=191124
+               I/O Timings: shared read=265.200
+               ->  Parallel Seq Scan on posts p1_0  (cost=0.00..208334.38 rows=83 width=8) (actual time=1349.386..1973.516 rows=3.67 loops=3)
+                     Filter: ((lower((title)::text) ~~ '%글 99999%'::text) OR (lower((content)::text) ~~ '%글 99999%'::text))
+                     Rows Removed by Filter: 333330
+                     Buffers: shared hit=8877 read=191124
+                     I/O Timings: shared read=265.200
+ Planning:
+   Buffers: shared hit=74 read=13
+   I/O Timings: shared read=0.271
+ Planning Time: 0.695 ms
+ JIT:
+   Functions: 17
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 2.142 ms (Deform 0.626 ms), Inlining 0.000 ms, Optimization 0.656 ms, Emission 10.042 ms, Total 12.841 ms
+ Execution Time: 2002.029 ms
+(25 rows)
+
+Time: 2004.217 ms (00:02.004)
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..24472.04 rows=20 width=36) (actual time=672.679..6128.019 rows=11.00 loops=1)
+   Buffers: shared hit=1070 read=203835
+   I/O Timings: shared read=1457.926
+   ->  Index Scan Backward using idx_posts_created_at on posts p1_0  (cost=0.42..244716.55 rows=200 width=36) (actual time=672.677..6128.007 rows=11.00 loops=1)
+         Filter: ((lower((title)::text) ~~ '%글 99999%'::text) OR (lower((content)::text) ~~ '%글 99999%'::text))
+         Rows Removed by Filter: 999989
+         Index Searches: 1
+         Buffers: shared hit=1070 read=203835
+         I/O Timings: shared read=1457.926
+ Planning:
+   Buffers: shared hit=24 read=8
+   I/O Timings: shared read=0.119
+ Planning Time: 0.320 ms
+ Execution Time: 6128.076 ms
+(14 rows)
+
+Time: 6129.753 ms (00:06.130)
+### C1 (created_at, id) 인덱스
+CREATE INDEX
+Time: 681.899 ms
+ pg_size_pretty | pg_size_pretty 
+----------------+----------------
+ 30 MB          | 39 MB
+(1 row)
+
+Time: 1.834 ms
+### C1-a id만 먼저
+                                                                                 QUERY PLAN                                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=15200.74..15201.35 rows=20 width=16) (actual time=57.578..57.580 rows=20.00 loops=1)
+   Buffers: shared hit=6 read=1920
+   I/O Timings: shared read=12.637
+   ->  Index Only Scan Backward using tmp_posts_created_at_id on posts p1_0  (cost=0.42..30401.05 rows=1000000 width=16) (actual time=0.066..44.666 rows=500020.00 loops=1)
+         Heap Fetches: 5
+         Index Searches: 1
+         Buffers: shared hit=6 read=1920
+         I/O Timings: shared read=12.637
+ Planning:
+   Buffers: shared hit=5 read=1
+   I/O Timings: shared read=0.017
+ Planning Time: 0.211 ms
+ Execution Time: 57.682 ms
+(13 rows)
+
+Time: 58.412 ms
+                                                                                 QUERY PLAN                                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=15200.74..15201.35 rows=20 width=16) (actual time=41.093..41.096 rows=20.00 loops=1)
+   Buffers: shared hit=1926
+   ->  Index Only Scan Backward using tmp_posts_created_at_id on posts p1_0  (cost=0.42..30401.05 rows=1000000 width=16) (actual time=0.010..28.268 rows=500020.00 loops=1)
+         Heap Fetches: 5
+         Index Searches: 1
+         Buffers: shared hit=1926
+ Planning Time: 0.055 ms
+ Execution Time: 41.109 ms
+(8 rows)
+
+Time: 41.395 ms
+### C1-b id로 본문
+                                                                                    QUERY PLAN                                                                                     
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=15202.02..15370.65 rows=20 width=1502) (actual time=38.129..38.162 rows=20.00 loops=1)
+   Buffers: shared hit=2000 read=6
+   I/O Timings: shared read=0.067
+   ->  HashAggregate  (cost=15201.60..15201.80 rows=20 width=8) (actual time=38.051..38.054 rows=20.00 loops=1)
+         Group Key: posts.id
+         Batches: 1  Memory Usage: 32kB
+         Buffers: shared hit=1926
+         ->  Limit  (cost=15200.74..15201.35 rows=20 width=16) (actual time=38.041..38.043 rows=20.00 loops=1)
+               Buffers: shared hit=1926
+               ->  Index Only Scan Backward using tmp_posts_created_at_id on posts  (cost=0.42..30401.05 rows=1000000 width=16) (actual time=0.006..27.811 rows=500020.00 loops=1)
+                     Heap Fetches: 5
+                     Index Searches: 1
+                     Buffers: shared hit=1926
+   ->  Index Scan using posts_pkey on posts p1_0  (cost=0.42..8.44 rows=1 width=1502) (actual time=0.005..0.005 rows=1.00 loops=20)
+         Index Cond: (id = posts.id)
+         Index Searches: 20
+         Buffers: shared hit=74 read=6
+         I/O Timings: shared read=0.067
+ Planning:
+   Buffers: shared hit=78 read=23
+   I/O Timings: shared read=0.282
+ Planning Time: 0.575 ms
+ Execution Time: 38.191 ms
+(23 rows)
+
+Time: 39.291 ms
+### C1-c 끝 페이지
+                                                                                 QUERY PLAN                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=30400.44..30401.05 rows=20 width=16) (actual time=95.601..95.604 rows=20.00 loops=1)
+   Buffers: shared hit=1929 read=1915
+   I/O Timings: shared read=12.260
+   ->  Index Only Scan Backward using tmp_posts_created_at_id on posts p1_0  (cost=0.42..30401.05 rows=1000000 width=16) (actual time=0.010..70.039 rows=1000000.00 loops=1)
+         Heap Fetches: 5
+         Index Searches: 1
+         Buffers: shared hit=1929 read=1915
+         I/O Timings: shared read=12.260
+ Planning Time: 0.051 ms
+ Execution Time: 95.622 ms
+(10 rows)
+
+Time: 95.903 ms
+### C2 trigram
+CREATE EXTENSION
+Time: 16.276 ms
+CREATE INDEX
+Time: 1556.178 ms (00:01.556)
+CREATE INDEX
+Time: 27901.754 ms (00:27.902)
+ pg_size_pretty | pg_size_pretty 
+----------------+----------------
+ 23 MB          | 3784 kB
+(1 row)
+
+Time: 0.922 ms
+ANALYZE
+Time: 847.154 ms
+### C2-a 모든 글이 걸리는 검색어
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=210375.91..210375.92 rows=1 width=8) (actual time=399.125..401.314 rows=1.00 loops=1)
+   Buffers: shared hit=9598 read=190403
+   I/O Timings: shared read=568.801
+   ->  Gather  (cost=210375.69..210375.90 rows=2 width=8) (actual time=398.986..401.303 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=9598 read=190403
+         I/O Timings: shared read=568.801
+         ->  Partial Aggregate  (cost=209375.69..209375.70 rows=1 width=8) (actual time=370.731..370.731 rows=1.00 loops=3)
+               Buffers: shared hit=9598 read=190403
+               I/O Timings: shared read=568.801
+               ->  Parallel Seq Scan on posts p1_0  (cost=0.00..208334.15 rows=416616 width=8) (actual time=5.472..356.180 rows=333333.33 loops=3)
+                     Filter: ((lower((title)::text) ~~ '%측정용%'::text) OR (lower((content)::text) ~~ '%측정용%'::text))
+                     Buffers: shared hit=9598 read=190403
+                     I/O Timings: shared read=568.801
+ Planning:
+   Buffers: shared hit=42 read=4
+   I/O Timings: shared read=0.191
+ Planning Time: 0.483 ms
+ JIT:
+   Functions: 17
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 2.050 ms (Deform 0.275 ms), Inlining 0.000 ms, Optimization 0.981 ms, Emission 14.057 ms, Total 17.088 ms
+ Execution Time: 401.963 ms
+(24 rows)
+
+Time: 402.915 ms
+### C2-b 선택적인 검색어
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=2788.96..2788.97 rows=1 width=8) (actual time=5.666..5.667 rows=1.00 loops=1)
+   Buffers: shared hit=261 read=25
+   I/O Timings: shared read=0.174
+   ->  Bitmap Heap Scan on posts p1_0  (cost=2003.43..2788.46 rows=200 width=8) (actual time=1.242..5.664 rows=11.00 loops=1)
+         Recheck Cond: ((lower((title)::text) ~~ '%글 99999%'::text) OR (lower((content)::text) ~~ '%글 99999%'::text))
+         Rows Removed by Index Recheck: 1109
+         Heap Blocks: exact=234
+         Buffers: shared hit=261 read=25
+         I/O Timings: shared read=0.174
+         ->  BitmapOr  (cost=2003.43..2003.43 rows=200 width=0) (actual time=0.516..0.517 rows=0.00 loops=1)
+               Buffers: shared hit=52
+               ->  Bitmap Index Scan on tmp_posts_title_trgm  (cost=0.00..46.80 rows=100 width=0) (actual time=0.513..0.513 rows=1120.00 loops=1)
+                     Index Cond: (lower((title)::text) ~~ '%글 99999%'::text)
+                     Index Searches: 1
+                     Buffers: shared hit=48
+               ->  Bitmap Index Scan on tmp_posts_content_trgm  (cost=0.00..1956.54 rows=100 width=0) (actual time=0.003..0.003 rows=0.00 loops=1)
+                     Index Cond: (lower((content)::text) ~~ '%글 99999%'::text)
+                     Index Searches: 1
+                     Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=2
+ Planning Time: 0.131 ms
+ Execution Time: 5.686 ms
+(23 rows)
+
+Time: 5.979 ms
+                                                                       QUERY PLAN                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=2793.78..2793.83 rows=20 width=36) (actual time=4.793..4.794 rows=11.00 loops=1)
+   Buffers: shared hit=286
+   ->  Sort  (cost=2793.78..2794.28 rows=200 width=36) (actual time=4.792..4.793 rows=11.00 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=286
+         ->  Bitmap Heap Scan on posts p1_0  (cost=2003.43..2788.46 rows=200 width=36) (actual time=0.750..4.788 rows=11.00 loops=1)
+               Recheck Cond: ((lower((title)::text) ~~ '%글 99999%'::text) OR (lower((content)::text) ~~ '%글 99999%'::text))
+               Rows Removed by Index Recheck: 1109
+               Heap Blocks: exact=234
+               Buffers: shared hit=286
+               ->  BitmapOr  (cost=2003.43..2003.43 rows=200 width=0) (actual time=0.284..0.284 rows=0.00 loops=1)
+                     Buffers: shared hit=52
+                     ->  Bitmap Index Scan on tmp_posts_title_trgm  (cost=0.00..46.80 rows=100 width=0) (actual time=0.282..0.282 rows=1120.00 loops=1)
+                           Index Cond: (lower((title)::text) ~~ '%글 99999%'::text)
+                           Index Searches: 1
+                           Buffers: shared hit=48
+                     ->  Bitmap Index Scan on tmp_posts_content_trgm  (cost=0.00..1956.54 rows=100 width=0) (actual time=0.002..0.002 rows=0.00 loops=1)
+                           Index Cond: (lower((content)::text) ~~ '%글 99999%'::text)
+                           Index Searches: 1
+                           Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=23 read=2
+   I/O Timings: shared read=0.025
+ Planning Time: 0.117 ms
+ Execution Time: 4.808 ms
+(26 rows)
+
+Time: 5.078 ms
+ROLLBACK
+Time: 6.225 ms
+      indexname       
+----------------------
+ posts_pkey
+ idx_posts_account_id
+ idx_posts_created_at
+(3 rows)
+
+Time: 5.097 ms
+      extname       
+--------------------
+ plpgsql
+ pg_stat_statements
+(2 rows)
+
+Time: 0.188 ms
