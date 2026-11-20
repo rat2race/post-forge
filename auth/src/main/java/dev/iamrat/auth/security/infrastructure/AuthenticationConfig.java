@@ -8,6 +8,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -33,7 +34,7 @@ public class AuthenticationConfig {
     }
 
     @Bean
-    JwtAuthenticationFilter jwtAuthenticationFilter(TokenService tokenService) {
-        return new JwtAuthenticationFilter(tokenService);
+    JwtAuthenticationFilter jwtAuthenticationFilter(TokenService tokenService, AccessDeniedHandler accessDeniedHandler) {
+        return new JwtAuthenticationFilter(tokenService, accessDeniedHandler);
     }
 }

@@ -105,6 +105,7 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | `PATCH /api/user/account/nickname` | USER | body `AccountUpdateRequest` — 새 공개 닉네임 지정 | `204 No Content` | `400 VALIDATION_ERROR`; 인증·비활성 `401/403`; `404 USER_NOT_FOUND`; `409 DUPLICATE_NICKNAME` |
 | `PATCH /api/user/account/password` | USER | body `PasswordUpdateRequest` — 현재 비밀번호로 본인 확인 후 새 비밀번호 저장 | `204 No Content`; 기존 refresh token 폐기 | `400 VALIDATION_ERROR/INVALID_PASSWORD/OAUTH_PASSWORD_UPDATE_NOT_ALLOWED`; 인증·비활성 `401/403`; `404 USER_NOT_FOUND` |
 | `PUT /api/admin/accounts/{accountId}/roles/admin` | ADMIN | path `accountId` — 기존 관리자만 다른 활성 계정에 ADMIN 권한 부여. 본인 승격은 거절 | `204 No Content`; 이미 ADMIN이면 동일하게 성공 | 인증 `401/403`; 대상 없음 `404 USER_NOT_FOUND` |
+| `PUT /api/admin/accounts/{accountId}/status` | ADMIN | path `accountId`, body `AccountStatusUpdateRequest` — 계정을 정지하거나 정지를 푼다. 정지하면 refresh token을 지우고, 이미 발급된 access token도 바로 `403`이 된다. 본인 정지는 거절 | `204 No Content` | `400 VALIDATION_ERROR/INVALID_ACCOUNT_STATUS`(`DELETED` 지정); 인증 `401/403`; 본인 대상 `403 ACCESS_DENIED`; 대상 없음 `404 USER_NOT_FOUND` |
 
 ### 요청 DTO와 파라미터 이유
 
@@ -121,6 +122,7 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | `AccountUpdateRequest.nickname` | 필수, 2~20자 한글·영문·숫자·`_` | 변경할 공개 표시명 |
 | `PasswordUpdateRequest.currentPassword` | 필수 | 변경 요청자 본인 확인 |
 | `PasswordUpdateRequest.newPassword` | 필수, `RegisterRequest.password`와 같은 규칙 | 새 password hash의 원문 |
+| `AccountStatusUpdateRequest.status` | 필수, `ACTIVE` 또는 `SUSPENDED` | 관리자가 지정할 계정 상태 |
 
 ### 응답 DTO
 

@@ -1,5 +1,6 @@
 package dev.iamrat.auth.security.infrastructure.filter;
 
+import dev.iamrat.auth.support.error.AuthErrorCode;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.auth.token.application.TokenService;
 import jakarta.servlet.FilterChain;
@@ -8,8 +9,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -21,6 +24,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
     private final TokenService tokenService;
+    private final AccessDeniedHandler accessDeniedHandler;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -38,6 +42,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     authentication.getName(), request.getRequestURI());
             } catch (CustomException e) {
                 SecurityContextHolder.clearContext();
+                if (e.getErrorCode() == AuthErrorCode.ACCOUNT_NOT_ACTIVE) {
+                    accessDeniedHandler.handle(request, response, new AccessDeniedException(e.getMessage()));
+                    return;
+                }
                 log.debug("JWT 인증 실패: {}, uri: {}",
                     e.getMessage(), request.getRequestURI());
             } catch (Exception e) {

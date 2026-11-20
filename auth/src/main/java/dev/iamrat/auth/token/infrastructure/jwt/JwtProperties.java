@@ -30,6 +30,11 @@ public class JwtProperties implements TokenLifetimeSettings {
     private Long refreshTokenValidity;
 
     @Override
+    public long accessTokenValidityMinutes() {
+        return accessTokenValidity;
+    }
+
+    @Override
     public long refreshTokenValidityDays() {
         return refreshTokenValidity;
     }

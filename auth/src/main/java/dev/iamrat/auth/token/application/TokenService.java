@@ -1,6 +1,7 @@
 package dev.iamrat.auth.token.application;
 
 import dev.iamrat.auth.account.application.AccountQueryService;
+import dev.iamrat.auth.account.application.BlockedAccountStore;
 import dev.iamrat.auth.account.domain.Account;
 import dev.iamrat.auth.security.infrastructure.principal.AccountAuthorityMapper;
 import dev.iamrat.auth.security.infrastructure.principal.AuthenticatedAccount;
@@ -11,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -24,6 +26,7 @@ public class TokenService {
     private final TokenIssuer tokenIssuer;
     private final RefreshTokenStore refreshTokenStore;
     private final AccountQueryService accountQueryService;
+    private final BlockedAccountStore blockedAccountStore;
 
     public TokenIssueResult createToken(Long accountId, Collection<? extends GrantedAuthority> authorities) {
         String accessToken = tokenIssuer.generateAccessToken(accountId, toAuthorityNames(authorities));
@@ -71,6 +74,9 @@ public class TokenService {
     public Authentication resolveAuthentication(String token) {
         TokenClaims claims = tokenIssuer.parse(token);
         Long accountId = parseAccountId(claims.subject());
+        if (isBlocked(accountId)) {
+            throw new CustomException(AuthErrorCode.ACCOUNT_NOT_ACTIVE);
+        }
         Collection<? extends GrantedAuthority> authorities = parseAuthorities(claims);
  
         log.debug("[JWT] Authentication 생성 성공 - accountId={}, authorities={}", accountId, authorities);
@@ -80,6 +86,16 @@ public class TokenService {
         );
     }
     
+    // Redis가 응답하지 않으면 통과시킨다. 정지는 드문 일이고, 막으면 Redis 장애가 로그인한 사용자의 모든 요청을 막는다.
+    private boolean isBlocked(Long accountId) {
+        try {
+            return blockedAccountStore.isBlocked(accountId);
+        } catch (DataAccessException e) {
+            log.warn("정지 표시 확인 건너뜀(Redis 장애): {}", e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     private Collection<? extends GrantedAuthority> parseAuthorities(TokenClaims claims) {
         return claims.roles().stream()
             .map(SimpleGrantedAuthority::new)

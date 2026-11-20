@@ -23,6 +23,7 @@ public class AccountCommandService {
     private final AccountQueryService accountQueryService;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokenStore;
+    private final BlockedAccountStore blockedAccountStore;
     private final AccountPolicy accountPolicy = new AccountPolicy();
 
     @Transactional
@@ -76,12 +77,24 @@ public class AccountCommandService {
         refreshTokenStore.delete(accountId);
     }
 
+    // 정지하면 refresh token을 지우고 정지 표시를 남긴다. 이미 발급된 access token은 표시가 막고, 새 토큰은 로그인·재발급의 상태 확인이 막는다.
     @Transactional
-    public void updateStatus(Long accountId, AccountStatus status) {
-        accountPolicy.requireStatus(status);
+    public void updateStatus(Long actorId, Long targetId, AccountStatus status) {
+        accountPolicy.requireAssignableStatus(status);
+        if (actorId == null || targetId == null || actorId.equals(targetId)) {
+            throw new CustomException(CommonErrorCode.ACCESS_DENIED);
+        }
 
-        Account account = findWithRolesById(accountId);
+        Account account = findWithRolesById(targetId);
         account.updateStatus(status);
+        accountRepository.flush();
+
+        if (account.isActive()) {
+            blockedAccountStore.unblock(targetId);
+            return;
+        }
+        refreshTokenStore.delete(targetId);
+        blockedAccountStore.block(targetId);
     }
 
     @Transactional

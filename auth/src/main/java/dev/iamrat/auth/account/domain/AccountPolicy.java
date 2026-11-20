@@ -21,8 +21,8 @@ public class AccountPolicy {
         }
     }
 
-    public void requireStatus(AccountStatus status) {
-        if (status == null) {
+    public void requireAssignableStatus(AccountStatus status) {
+        if (status != AccountStatus.ACTIVE && status != AccountStatus.SUSPENDED) {
             throw new CustomException(AuthErrorCode.INVALID_ACCOUNT_STATUS);
         }
     }
