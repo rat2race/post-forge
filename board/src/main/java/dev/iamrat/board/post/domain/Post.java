@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -77,7 +78,7 @@ public class Post extends AuditingFields {
 		return Post.builder()
 			.title(title)
 			.content(content)
-			.tags(tags == null ? new ArrayList<>() : new ArrayList<>(tags))
+			.tags(normalizeTags(tags))
 			.accountId(accountId)
 			.nickname(nickname)
 			.build();
@@ -90,7 +91,17 @@ public class Post extends AuditingFields {
 	public void update(String title, String content, List<String> tags) {
 		this.title = title;
 		this.content = content;
-		this.tags = tags == null ? new ArrayList<>() : new ArrayList<>(tags);
+		this.tags = normalizeTags(tags);
+	}
+
+	private static List<String> normalizeTags(List<String> tags) {
+		if (tags == null) {
+			return new ArrayList<>();
+		}
+		return tags.stream()
+			.map(String::strip)
+			.distinct()
+			.collect(Collectors.toCollection(ArrayList::new));
 	}
 
 	public void updateViews(Long count) {

@@ -186,7 +186,7 @@ Board의 게시글·댓글 path ID는 `\d+` 경로만 매핑한다. 숫자가 �
 | --- | --- | --- |
 | `PostRequest.title` | 필수, 2~100자, `<`·`>` 금지 | 목록·상세 제목과 기본 검색 대상 |
 | `PostRequest.content` | 필수, 10~10000자 | 게시글 본문 |
-| `PostRequest.tags` | 선택, 최대 20개·각 50자 | 게시글 분류·표시용 태그 |
+| `PostRequest.tags` | 선택, 최대 20개·각 50자. `null`·빈 문자열·공백뿐인 태그는 `400 VALIDATION_ERROR`. 앞뒤 공백을 떼고 같은 태그는 하나만 저장 | 게시글 분류·표시용 태그 |
 | `CommentRequest.parentId` | 선택 | 대댓글의 바로 위 댓글 식별. 없으면 최상위 댓글 |
 | `CommentRequest.content` | 필수, 2~500자, 위험 HTML 패턴 차단 | 댓글 본문 |
 | `ProfileNicknameUpdateRequest.nickname` | 필수, 2~20자 한글·영문·숫자·`_` | 변경할 공개 표시명 |
