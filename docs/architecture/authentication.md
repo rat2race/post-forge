@@ -22,6 +22,7 @@
 - refresh token은 Redis에 저장하고 재발급 시 rotation한다.
 - OAuth2 redirect URL에는 refresh token이나 access token을 노출하지 않는다.
 - 로그인 실패, 이메일 인증, OAuth2 exchange code는 Redis guard/TTL state로 보호한다.
+- 로그인 시도는 비밀번호를 대조하기 전에 센다. 5분 안에 5번째 시도까지만 대조하고 그 뒤는 대조 없이 `429`로 막는다. 성공하면 센 값과 잠금을 지운다([ADR-011](../decisions/adr-011-count-login-attempt-before-compare.md)).
 - refresh token, 로그인 guard, 이메일 인증, OAuth2 exchange code의 Redis state 장애는 인증 안전성을 위해 fail-closed로 처리한다.
 - Redis 명령은 2초, 연결은 1초 안에 끊는다(`spring.data.redis.timeout`·`connect-timeout`). 지정하지 않으면 Lettuce 기본 60초를 기다려 장애 중 로그인·메일 요청이 스레드를 붙잡는다. 끊기면 위 fail-closed 규칙대로 요청을 막는다. 로그인·인증 메일 발송은 가드가 `429 TOO_MANY_REQUESTS`로 막고, OAuth2 콜백은 frontend redirect 주소에 `?error=`를 붙여 리다이렉트한다. 토큰 재발급·OAuth2 교환·이메일 인증 확인·회원가입·로그아웃·비밀번호 변경은 Redis 예외를 따로 바꾸지 않아 `500 INTERNAL_SERVER_ERROR`가 된다. 막는 쪽을 고른 이유는 장애 중 무차별 대입·메일 폭주를 막는 것이 로그인 가용성보다 중요해서다.
 - 인증 메일 발송이 실패하면(`MessagingException`·`MailException` 모두) `EMAIL_SEND_FAILED`로 응답하고, 요청 가드의 쿨다운은 이미 쓴 것으로 둔다. 메일 서버 장애는 대개 한동안 이어지므로 바로 다시 보내게 하면 실패만 쌓인다. 사용자는 쿨다운이 끝난 뒤 다시 요청한다.

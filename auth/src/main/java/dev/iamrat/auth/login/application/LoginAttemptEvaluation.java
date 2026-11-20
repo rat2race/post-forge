@@ -5,6 +5,9 @@ public record LoginAttemptEvaluation(
     String clientIp,
     long windowSeconds,
     long userLimit,
-    long ipLimit
+    long ipLimit,
+    long failureWindowSeconds,
+    long failureLimit,
+    long lockSeconds
 ) {
 }

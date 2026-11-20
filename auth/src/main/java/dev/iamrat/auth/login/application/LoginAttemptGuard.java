@@ -27,7 +27,10 @@ public class LoginAttemptGuard {
                 clientIp,
                 properties.getRateLimitWindowSeconds(),
                 properties.getUserLimitPerWindow(),
-                properties.getIpLimitPerWindow()
+                properties.getIpLimitPerWindow(),
+                properties.getFailureWindowSeconds(),
+                properties.getFailureLimit(),
+                properties.getLockSeconds()
             ));
 
             if (decision != LoginAttemptDecision.ALLOWED) {
@@ -46,13 +49,7 @@ public class LoginAttemptGuard {
         }
 
         try {
-            String normalizedUsername = normalize(username);
-            LoginFailureDecision decision = loginAttemptLimiter.recordFailure(new LoginFailureRecord(
-                normalizedUsername,
-                properties.getFailureWindowSeconds(),
-                properties.getFailureLimit(),
-                properties.getLockSeconds()
-            ));
+            LoginFailureDecision decision = loginAttemptLimiter.recordFailure(normalize(username));
 
             if (decision == LoginFailureDecision.LOCKED) {
                 throw new CustomException(CommonErrorCode.TOO_MANY_REQUESTS);

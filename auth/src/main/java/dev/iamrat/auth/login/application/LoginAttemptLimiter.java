@@ -4,7 +4,7 @@ public interface LoginAttemptLimiter {
 
     LoginAttemptDecision evaluate(LoginAttemptEvaluation evaluation);
 
-    LoginFailureDecision recordFailure(LoginFailureRecord record);
+    LoginFailureDecision recordFailure(String normalizedUsername);
 
     void clearFailure(String normalizedUsername);
 }
