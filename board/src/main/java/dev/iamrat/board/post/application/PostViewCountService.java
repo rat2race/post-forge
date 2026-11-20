@@ -39,12 +39,20 @@ public class PostViewCountService {
         return result;
     }
 
+    /**
+     * 조회수를 올리고 DB에 남은 값을 돌려준다. 받은 값이 DB보다 작으면 DB 값을 그대로 둔다.
+     */
     @Transactional
-    public void updateViewCount(Long postId, long views) {
+    public long raiseViewCount(Long postId, long views) {
         if (postId == null) {
             throw new CustomException(CommonErrorCode.INVALID_INPUT);
         }
 
-        postRepository.updateViews(postId, views);
+        if (postRepository.raiseViews(postId, views) > 0) {
+            return views;
+        }
+        return postRepository.findById(postId)
+            .map(Post::getViews)
+            .orElse(views);
     }
 }

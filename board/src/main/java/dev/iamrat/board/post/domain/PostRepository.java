@@ -16,9 +16,10 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
 
     char LIKE_ESCAPE = '\\';
 
+    // 더 큰 값일 때만 쓴다. Redis가 옛 스냅샷으로 되살아나 작은 값을 들고 와도 DB 조회수는 줄지 않는다.
     @Modifying
-    @Query("UPDATE Post p SET p.views = :views WHERE p.id = :id")
-    void updateViews(@Param("id") Long id, @Param("views") long views);
+    @Query("UPDATE Post p SET p.views = :views WHERE p.id = :id AND p.views < :views")
+    int raiseViews(@Param("id") Long id, @Param("views") long views);
 
     // 읽은 값을 다시 쓰지 않고 한 문장으로 더한다. 동시 요청은 행 잠금 순서대로 서로의 결과 위에 더한다.
     @Modifying

@@ -18,6 +18,7 @@
 - 읽기 요청에서 DB update 빈도를 줄이고 Redis `increment`로 빠르게 응답할 수 있다.
 - `KEYS` scan 없이 dirty set만 처리하므로 Redis keyspace 규모가 커져도 sync 범위가 제한된다.
 - Redis 재시작 시 마지막 sync 이후 증가분은 유실될 수 있다. 허용 손실 범위는 scheduler 주기에 묶인다.
+- Redis가 옛 스냅샷으로 되살아나면 DB보다 작은 값을 들고 올 수 있다. sync는 DB 조회수를 줄이지 않고 Redis 값을 DB 값으로 끌어올린다([ADR-012](./adr-012-view-sync-never-lowers.md)).
 - 조회수는 eventual consistency로 다루고, 결제/권한/좋아요 같은 강한 정합성 데이터에는 이 패턴을 쓰지 않는다.
 
 ## 검토했지만 선택하지 않은 대안

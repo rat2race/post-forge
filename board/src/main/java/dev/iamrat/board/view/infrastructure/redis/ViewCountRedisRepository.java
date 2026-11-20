@@ -64,8 +64,8 @@ public class ViewCountRedisRepository implements ViewCountStore {
     }
 
     @Override
-    public void incrementViewCount(Long postId) {
-        redisTemplate.opsForValue().increment(viewCountKey(postId));
+    public void incrementViewCount(Long postId, long delta) {
+        redisTemplate.opsForValue().increment(viewCountKey(postId), delta);
         refreshViewCountTtl(postId);
     }
 

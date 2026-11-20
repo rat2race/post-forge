@@ -44,7 +44,7 @@ public class ViewCountService {
             if (viewCountStore.findViewCount(postId).isEmpty()) {
                 cacheQuietly(postId, postViewCountService.getViewCount(postId));
             }
-            viewCountStore.incrementViewCount(postId);
+            viewCountStore.incrementViewCount(postId, 1);
             viewCountStore.markDirty(postId);
         } catch (DataAccessException e) {
             log.warn("조회수 증가 건너뜀(Redis 장애): postId={}", postId);

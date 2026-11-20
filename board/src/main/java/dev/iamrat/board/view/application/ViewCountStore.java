@@ -15,7 +15,7 @@ public interface ViewCountStore {
 
     Map<Long, Long> findViewCounts(List<Long> postIds);
 
-    void incrementViewCount(Long postId);
+    void incrementViewCount(Long postId, long delta);
 
     void cacheViewCountIfAbsent(Long postId, Long views);
 
