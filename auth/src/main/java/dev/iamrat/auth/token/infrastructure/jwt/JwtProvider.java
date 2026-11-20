@@ -87,6 +87,7 @@ public class JwtProvider implements TokenIssuer {
         Instant expiry = now.plus(validity);
         
         return Jwts.builder()
+            .id(UUID.randomUUID().toString())
             .subject(subject)
             .claims(claims)
             .issuer("post-forge-auth")
