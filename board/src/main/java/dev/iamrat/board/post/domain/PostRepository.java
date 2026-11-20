@@ -30,6 +30,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("UPDATE Post p SET p.likeCount = p.likeCount + :delta WHERE p.id = :id")
     void addLikeCount(@Param("id") Long id, @Param("delta") long delta);
 
+    @Modifying
+    @Query("UPDATE Post p SET p.nickname = :nickname WHERE p.accountId = :accountId")
+    void updateNickname(@Param("accountId") Long accountId, @Param("nickname") String nickname);
+
     @Query("SELECT p.id FROM Post p")
     Page<Long> findIds(Pageable pageable);
 

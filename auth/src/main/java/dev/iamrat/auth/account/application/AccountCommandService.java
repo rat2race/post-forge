@@ -8,9 +8,11 @@ import dev.iamrat.auth.account.domain.AccountStatus;
 import dev.iamrat.auth.support.error.AuthErrorCode;
 import dev.iamrat.auth.support.normalizer.EmailNormalizer;
 import dev.iamrat.auth.token.application.RefreshTokenStore;
+import dev.iamrat.core.account.NicknameChanged;
 import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.core.global.error.CommonErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,7 @@ public class AccountCommandService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokenStore;
     private final BlockedAccountStore blockedAccountStore;
+    private final ApplicationEventPublisher eventPublisher;
     private final AccountPolicy accountPolicy = new AccountPolicy();
 
     @Transactional
@@ -61,6 +64,7 @@ public class AccountCommandService {
 
         account.updateNickname(nickname);
         accountRepository.flush();
+        eventPublisher.publishEvent(new NicknameChanged(accountId, nickname));
     }
 
     @Transactional
