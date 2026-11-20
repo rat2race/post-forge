@@ -6,9 +6,11 @@ import dev.iamrat.board.like.application.LikeResult;
 import dev.iamrat.board.post.application.PostCommandService;
 import dev.iamrat.board.post.application.PostInteractionService;
 import dev.iamrat.board.post.application.PostQueryService;
+import dev.iamrat.board.support.web.SortKeys;
 import dev.iamrat.core.global.dto.PageResponse;
 import dev.iamrat.core.account.UserPrincipal;
 import jakarta.validation.Valid;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @RequestMapping("/api/posts")
 public class PostController {
+
+    private static final Set<String> SORT_KEYS = Set.of("createdAt", "views", "likeCount");
 
     private final PostCommandService postCommandService;
     private final PostQueryService postQueryService;
@@ -53,6 +57,7 @@ public class PostController {
         @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @AuthenticationPrincipal UserPrincipal user
     ) {
+        SortKeys.require(pageable, SORT_KEYS);
         Long accountId = optionalAccountId(user);
 
         Page<PostDetail> posts = postQueryService.getPosts(keyword, pageable, accountId);

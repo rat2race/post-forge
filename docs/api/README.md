@@ -35,7 +35,7 @@
 
 `PageResponse<T>`는 Board 전용이 아니라 `core`에 둔 공용 페이지 응답이다. Board의 pageable 조회가 `content`, `page`, `size`, `totalElements`, `totalPages`, `numberOfElements`, `first`, `last`, `empty`를 같은 형태로 반환한다.
 
-Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포인트 기본값 또는 최대값으로 보정한다. 반면 지원하지 않는 `sort` property는 현재 repository 단계에서 `500`이 될 수 있다.
+Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포인트 기본값 또는 최대값으로 보정한다. `sort`는 엔드포인트마다 허용한 필드만 받고, 그 밖의 필드는 `400 INVALID_INPUT`이다.
 
 ### Success
 
@@ -138,14 +138,14 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 
 | Endpoint | Auth | Parameters — 필요한 이유 | Success | Fail |
 | --- | --- | --- | --- | --- |
-| `GET /api/posts` | PUBLIC | `keyword?` 제목·본문 검색(`%`·`_`·`\\`는 글자 그대로 찾음), pageable 기본 `size=20`, `sort=createdAt,DESC`; 선택 JWT는 `isLiked` 계산에 사용 | `200 PageResponse<PostDetail>` | 지원하지 않는 sort property·내부 조회 오류 `500` |
+| `GET /api/posts` | PUBLIC | `keyword?` 제목·본문 검색(`%`·`_`·`\`는 글자 그대로 찾음), pageable 기본 `size=20`, `sort=createdAt,DESC`, sort 허용 필드 `createdAt`·`views`·`likeCount`; 선택 JWT는 `isLiked` 계산에 사용 | `200 PageResponse<PostDetail>` | 허용하지 않은 sort 필드 `400 INVALID_INPUT`; 내부 조회 오류 `500` |
 | `POST /api/posts` | USER | body `PostRequest` — 일반 게시글 본문·태그 지정; JWT account ID는 작성자. `ROLE_USER` 전용 | `201 PostSummary` | `400 VALIDATION_ERROR`; 인증·계정 상태 `401/403`; 작성자 `404 USER_NOT_FOUND`; 충돌 `409` |
 | `GET /api/posts/{postId}` | PUBLIC | path `postId` — 조회할 게시글 식별. 선택 JWT가 있으면 개인화 및 사용자별 조회수 증가 | `200 PostDetail` | `404 POST_NOT_FOUND`; 숫자가 아닌 경로는 인증이 없으면 `401 UNAUTHORIZED`, 인증되면 `404 RESOURCE_NOT_FOUND` |
 | `PUT /api/posts/{postId}` | USER | path `postId` 대상 식별, body `PostRequest` 새 상태. 작성자 또는 ADMIN만 허용 | `200 PostSummary` | `400 VALIDATION_ERROR`; 인증·소유권 `401/403`; `404 POST_NOT_FOUND` |
 | `DELETE /api/posts/{postId}` | USER | path `postId` — 삭제할 게시글과 조회수 정리 대상 식별. 작성자 또는 ADMIN만 허용 | `204 No Content` | 인증·소유권 `401/403`; `404 POST_NOT_FOUND` |
 | `POST /api/posts/{postId}/like` | USER | path `postId` 대상, JWT account ID 중복 방지·개인 상태. `ROLE_USER` 전용 | `200 LikeResult` | 인증 `401/403`; `404 POST_NOT_FOUND`; cooldown·분당 한도·guard 장애 `429 TOO_MANY_REQUESTS` |
 | `DELETE /api/posts/{postId}/like` | USER | path `postId` 대상, JWT account ID의 좋아요만 제거. `ROLE_USER` 전용 | `200 LikeResult` | 인증 `401/403`; `404 POST_NOT_FOUND`; 요청 보호 `429 TOO_MANY_REQUESTS` |
-| `GET /api/posts/{postId}/comments` | PUBLIC | path `postId` 댓글 묶음, pageable 기본 `size=50`, `sort=createdAt,ASC`; 선택 JWT는 `isLiked` 계산 | `200 PageResponse<CommentDetail>`; 댓글이 없으면 빈 page | 지원하지 않는 sort property·내부 조회 오류 `500` |
+| `GET /api/posts/{postId}/comments` | PUBLIC | path `postId` 댓글 묶음, pageable 기본 `size=50`, `sort=createdAt,ASC`, sort 허용 필드 `createdAt`; 선택 JWT는 `isLiked` 계산 | `200 PageResponse<CommentDetail>`; 댓글이 없으면 빈 page | 허용하지 않은 sort 필드 `400 INVALID_INPUT`; 내부 조회 오류 `500` |
 | `POST /api/posts/{postId}/comments` | USER | path `postId` 작성 대상, body `CommentRequest`, JWT account ID 작성자. `ROLE_USER` 전용 | `201 CommentSummary` | `400 VALIDATION_ERROR/INVALID_COMMENT_PARENT/MAX_COMMENT_DEPTH_EXCEEDED`; 인증·계정 `401/403`; `404 POST_NOT_FOUND/COMMENT_NOT_FOUND` |
 | `PUT /api/posts/{postId}/comments/{commentId}` | USER | `postId`는 중첩 URI 문맥, `commentId`가 실제 수정 대상, body `CommentRequest`의 `content` 사용. 작성자 또는 ADMIN만 허용 | `200 CommentSummary` | `400 VALIDATION_ERROR`; 인증·소유권 `401/403`; `404 COMMENT_NOT_FOUND` |
 | `DELETE /api/posts/{postId}/comments/{commentId}` | USER | `postId`는 중첩 URI 문맥, `commentId`가 실제 삭제 대상. 작성자 또는 ADMIN만 허용 | `204 No Content` | 인증·소유권 `401/403`; `404 COMMENT_NOT_FOUND` |

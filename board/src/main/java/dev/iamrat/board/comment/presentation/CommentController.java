@@ -6,9 +6,11 @@ import dev.iamrat.board.comment.application.CommentCommandService;
 import dev.iamrat.board.comment.application.CommentInteractionService;
 import dev.iamrat.board.comment.application.CommentQueryService;
 import dev.iamrat.board.like.application.LikeResult;
+import dev.iamrat.board.support.web.SortKeys;
 import dev.iamrat.core.global.dto.PageResponse;
 import dev.iamrat.core.account.UserPrincipal;
 import jakarta.validation.Valid;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/posts/{postId:\\d+}/comments")
 @RequiredArgsConstructor
 public class CommentController {
+
+    private static final Set<String> SORT_KEYS = Set.of("createdAt");
 
     private final CommentCommandService commentCommandService;
     private final CommentQueryService commentQueryService;
@@ -54,6 +58,7 @@ public class CommentController {
             @PageableDefault(size = 50, sort = "createdAt", direction = Direction.ASC) Pageable pageable,
             @AuthenticationPrincipal UserPrincipal user
     ) {
+        SortKeys.require(pageable, SORT_KEYS);
         Long accountId = optionalAccountId(user);
         Page<CommentDetail> commentsByPost = commentQueryService.getCommentsByPost(postId, pageable, accountId);
 
