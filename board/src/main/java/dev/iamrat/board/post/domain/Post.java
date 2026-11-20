@@ -20,7 +20,7 @@ import org.hibernate.annotations.DynamicUpdate;
 @Table(
 	name = "posts",
 	indexes = {
-		@Index(name = "idx_posts_created_at", columnList = "created_at"),
+		@Index(name = "idx_posts_created_at_id", columnList = "created_at DESC, id DESC"),
 		@Index(name = "idx_posts_account_id", columnList = "account_id")
 	}
 )
