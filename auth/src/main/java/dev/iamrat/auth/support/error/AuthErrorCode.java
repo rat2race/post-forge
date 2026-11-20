@@ -31,6 +31,8 @@ public enum AuthErrorCode implements ErrorCode {
 
     OAUTH_PROVIDER_NOT_SUPPORTED(HttpStatus.BAD_REQUEST, "지원하지 않는 OAuth 제공자입니다"),
     OAUTH_USER_INFO_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "OAuth 사용자 정보를 가져올 수 없습니다"),
+    OAUTH_EMAIL_REQUIRED(HttpStatus.BAD_REQUEST, "이메일 제공에 동의해야 소셜 로그인을 할 수 있습니다"),
+    OAUTH_EMAIL_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 다른 방법으로 가입한 이메일입니다"),
 
     DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다"),
     OAUTH_PASSWORD_UPDATE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "소셜 로그인 사용자는 비밀번호를 변경할 수 없습니다");

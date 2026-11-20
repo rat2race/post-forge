@@ -6,6 +6,8 @@ import dev.iamrat.auth.oauth.application.OAuth2UserProfile;
 import dev.iamrat.auth.security.infrastructure.principal.AccountAuthorityMapper;
 import dev.iamrat.auth.security.infrastructure.principal.CustomOAuth2User;
 import dev.iamrat.auth.support.error.AuthErrorCode;
+import dev.iamrat.core.global.error.ErrorCode;
+import dev.iamrat.core.global.exception.CustomException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
@@ -31,7 +33,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         OAuth2UserProfile userProfile = getUserProfile(registrationId, oAuth2User);
         
         String provider = registrationId.toUpperCase();
-        Account account = oAuth2AccountService.getOrCreateAccount(provider, userProfile);
+        Account account = getOrCreateAccount(provider, userProfile);
         if (!account.isActive()) {
             throw oauth2AuthenticationException(AuthErrorCode.ACCOUNT_NOT_ACTIVE);
         }
@@ -45,6 +47,14 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         );
     }
     
+    private Account getOrCreateAccount(String provider, OAuth2UserProfile userProfile) {
+        try {
+            return oAuth2AccountService.getOrCreateAccount(provider, userProfile);
+        } catch (CustomException exception) {
+            throw oauth2AuthenticationException(exception.getErrorCode());
+        }
+    }
+
     protected OAuth2User loadOAuth2User(OAuth2UserRequest oAuth2UserRequest) {
         return super.loadUser(oAuth2UserRequest);
     }
@@ -58,7 +68,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         };
     }
 
-    private OAuth2AuthenticationException oauth2AuthenticationException(AuthErrorCode errorCode) {
+    private OAuth2AuthenticationException oauth2AuthenticationException(ErrorCode errorCode) {
         OAuth2Error oAuth2Error = new OAuth2Error(errorCode.name(), errorCode.getMessage(), null);
         return new OAuth2AuthenticationException(oAuth2Error, errorCode.getMessage());
     }
