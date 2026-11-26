@@ -37,6 +37,7 @@ PostForge는 회원가입·로그인과 게시글·댓글·좋아요·조회수�
 | --- | --- |
 | Runtime | Java 21, Spring Boot 4.1.1, Gradle 8.14.3 |
 | Data | PostgreSQL, Redis, Spring Data JPA, Flyway |
+| Messaging | Apache Kafka (Spring Kafka) |
 | Security | Spring Security, JWT, OAuth2, Gmail SMTP |
 | API | Spring MVC, SpringDoc OpenAPI |
 | Test | JUnit 5, Spring Boot Test, Testcontainers |
@@ -78,7 +79,7 @@ Endpoint, DTO, status, 인증 조건의 정본은 [API 명세](./docs/api/README
 
 ```bash
 cp .env.example .env.local                                               # 값 채우기
-docker compose --env-file .env.local -f docker-compose.local.yml up -d   # PostgreSQL, Redis, Mailpit
+docker compose --env-file .env.local -f docker-compose.local.yml up -d   # PostgreSQL, Redis, Kafka, Mailpit
 ./gradlew :app:bootRun                                                   # 프로필 local, 루트의 .env.local 을 읽음
 ```
 

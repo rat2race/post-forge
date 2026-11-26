@@ -12,6 +12,9 @@ spring:
     redis:
       host: redis
 
+  kafka:
+    bootstrap-servers: kafka:9092
+
   mail:
     host: smtp.gmail.com
     port: 587
