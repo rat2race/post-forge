@@ -1,5 +1,7 @@
 # ADR-001 조회수에 Redis 사용
 
+> 2026-11-26: Redis 버퍼와 5분 동기화는 [ADR-017](./adr-017-kafka-view-count.md)로 대체됐다. 24시간 중복 조회 가드와 좋아요에 대한 결정은 그대로다.
+
 ## 배경
 
 게시글 상세 조회는 자주 호출되고, 매 요청마다 RDB `posts.views`를 즉시 update하면 write amplification과 row contention이 생긴다.

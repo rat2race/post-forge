@@ -3,7 +3,6 @@ package dev.iamrat.board.post.application;
 import dev.iamrat.board.post.domain.PostRepository;
 import dev.iamrat.board.post.domain.Post;
 import dev.iamrat.board.post.domain.PostPolicy;
-import dev.iamrat.board.view.application.ViewCountService;
 import dev.iamrat.core.account.AccountProfileReader;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +16,6 @@ public class PostCommandService {
 
     private final PostRepository postRepository;
     private final PostReader postReader;
-    private final ViewCountService viewCountService;
     private final AccountProfileReader accountProfileReader;
     private final PostPolicy postPolicy = new PostPolicy();
 
@@ -55,8 +53,6 @@ public class PostCommandService {
     @Transactional
     public void deletePost(Long postId) {
         Post post = postReader.getById(postId);
-
-        viewCountService.deleteViewCount(postId);
 
         postRepository.delete(post);
     }

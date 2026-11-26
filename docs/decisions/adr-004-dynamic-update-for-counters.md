@@ -2,12 +2,12 @@
 
 ## 배경
 
-`posts.like_count`·`posts.views`와 `comments.like_count`는 엔티티를 거치지 않고 한 문장 UPDATE로 바뀐다. 좋아요는 `like_count = like_count + :delta`, 조회수는 5분마다 Redis 값을 옮기는 동기화다.
+`posts.like_count`·`posts.views`와 `comments.like_count`는 엔티티를 거치지 않고 한 문장 UPDATE로 바뀐다. 좋아요는 `like_count = like_count + :delta`, 조회수는 Kafka 소비자가 실행하는 `views = views + :delta`다([ADR-017](./adr-017-kafka-view-count.md)).
 
 그런데 글·댓글 수정은 엔티티를 읽어 제목·본문만 바꾸고 저장한다. Hibernate는 기본으로 모든 열을 SET에 넣기 때문에, 읽은 시점의 `like_count`·`views`가 수정 UPDATE에 같이 실려 나간다. 읽기와 저장 사이에 눌린 좋아요와 동기화된 조회수가 옛 값으로 돌아간다.
 
 - 2026-11-06 실기동 점검: 글 수정 6스레드 8,979회와 12계정 좋아요·취소 6회전을 섞은 뒤 `like_count = -4`, 실제 `post_like` 행은 12개였다.
-- 목록의 좋아요순·조회수순 정렬이 이 두 열을 읽으므로 정렬 순서가 어긋난다. 응답의 `likeCount`는 `post_like`를 세고 `views`는 Redis를 읽어 숫자 자체는 맞게 보인다.
+- 목록의 좋아요순·조회수순 정렬이 이 두 열을 읽으므로 정렬 순서가 어긋난다. 응답의 `likeCount`는 `post_like`를 세고 `views`는 Redis를 읽어 숫자 자체는 맞게 보였다. 2026-11-26부터 응답의 `views`도 이 열을 읽는다.
 
 ## 결정
 

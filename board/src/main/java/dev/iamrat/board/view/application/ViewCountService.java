@@ -3,20 +3,18 @@ package dev.iamrat.board.view.application;
 import dev.iamrat.board.post.application.PostViewCountService;
 import dev.iamrat.core.global.error.CommonErrorCode;
 import dev.iamrat.core.global.exception.CustomException;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 /**
- * 조회수는 부가 정보라 Redis가 응답하지 않아도 게시글 조회를 막지 않는다(fail-open).
- * 읽기는 DB 값(마지막 동기화 기준, 최대 5분 늦음)으로 돌려주고, 증가·캐시 적재·삭제는 건너뛴다.
- * Redis 호출만 감싼다. DB에 기대는 길의 DB 오류는 숨기지 않는다.
+ * 조회수는 부가 정보라 Redis나 Kafka가 응답하지 않아도 게시글 조회를 막지 않는다(fail-open).
+ * Redis는 한 사람이 24시간 안에 다시 본 것을 거르는 데만 쓰고, 처음 본 조회만 Kafka로 보낸다.
+ * DB 반영은 소비자가 한다. 응답의 조회수는 DB 값이라 방금 본 조회가 아직 빠져 있을 수 있다.
  */
 @Slf4j
 @Service
@@ -24,6 +22,7 @@ import org.springframework.stereotype.Service;
 public class ViewCountService {
 
     private final ViewCountStore viewCountStore;
+    private final PostViewedPublisher postViewedPublisher;
     private final PostViewCountService postViewCountService;
 
     public void incrementIfNew(Long postId, Long accountId) {
@@ -37,92 +36,14 @@ public class ViewCountService {
             log.warn("조회수 증가 건너뜀(Redis 장애): postId={}", postId);
             return;
         }
-        if (!firstView) {
-            return;
-        }
-        try {
-            if (viewCountStore.findViewCount(postId).isEmpty()) {
-                cacheQuietly(postId, postViewCountService.getViewCount(postId));
-            }
-            viewCountStore.incrementViewCount(postId, 1);
-            viewCountStore.markDirty(postId);
-        } catch (DataAccessException e) {
-            log.warn("조회수 증가 건너뜀(Redis 장애): postId={}", postId);
+        if (firstView) {
+            postViewedPublisher.publish(postId);
         }
     }
 
-    public long getViewCount(Long postId) {
-        if (postId == null) throw new CustomException(CommonErrorCode.INVALID_INPUT);
-        Optional<Long> cached;
-        try {
-            cached = viewCountStore.findViewCountAndRefreshTtl(postId);
-        } catch (DataAccessException e) {
-            log.warn("조회수를 DB 값으로 대신함(Redis 장애): postId={}", postId);
-            return postViewCountService.getViewCount(postId);
-        }
-        return cached.orElseGet(() -> loadFromDb(postId));
-    }
-
-    public Map<Long, Long> getViewCounts(List<Long> postIds) {
-        if (postIds == null) throw new CustomException(CommonErrorCode.INVALID_INPUT);
-        if (postIds.isEmpty()) {
-            return Collections.emptyMap();
-        }
-
-        Map<Long, Long> result;
-        try {
-            result = new HashMap<>(viewCountStore.findViewCounts(postIds));
-        } catch (DataAccessException e) {
-            log.warn("조회수를 DB 값으로 대신함(Redis 장애): {}건", postIds.size());
-            result = new HashMap<>();
-        }
-        Map<Long, Long> cached = result;
-        List<Long> missedIds = postIds.stream()
-            .filter(postId -> !cached.containsKey(postId))
-            .toList();
-
-        if (!missedIds.isEmpty()) {
-            result.putAll(loadFromDb(missedIds));
-        }
-
-        return result;
-    }
-
-    public void deleteViewCount(Long postId) {
-        if (postId == null) throw new CustomException(CommonErrorCode.INVALID_INPUT);
-        try {
-            viewCountStore.deleteViewCount(postId);
-        } catch (DataAccessException e) {
-            // 남은 캐시 키는 TTL로 사라지고, 동기화는 없는 게시글을 갱신하지 않는다.
-            log.warn("조회수 캐시 삭제 건너뜀(Redis 장애): postId={}", postId);
-        }
-    }
-
-    private long loadFromDb(Long postId) {
-        Long views = postViewCountService.getViewCount(postId);
-        cacheQuietly(postId, views);
-        return views;
-    }
-
-    private Map<Long, Long> loadFromDb(List<Long> postIds) {
-        Map<Long, Long> result = postViewCountService.findViewCounts(postIds);
-
-        if (!result.isEmpty()) {
-            try {
-                viewCountStore.cacheViewCountsIfAbsent(result);
-            } catch (DataAccessException e) {
-                log.warn("조회수 캐시 적재 건너뜀(Redis 장애): {}건", result.size());
-            }
-        }
-
-        return result;
-    }
-
-    private void cacheQuietly(Long postId, Long views) {
-        try {
-            viewCountStore.cacheViewCountIfAbsent(postId, views);
-        } catch (DataAccessException e) {
-            log.warn("조회수 캐시 적재 건너뜀(Redis 장애): postId={}", postId);
-        }
+    // 한 번 가져온 조회 이벤트를 글별로 묶어 글마다 UPDATE 한 번으로 더한다.
+    public void addViews(List<Long> postIds) {
+        postViewCountService.addViews(postIds.stream()
+            .collect(Collectors.groupingBy(Function.identity(), Collectors.counting())));
     }
 }

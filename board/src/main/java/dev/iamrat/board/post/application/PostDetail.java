@@ -19,10 +19,6 @@ public record PostDetail(
     LocalDateTime modifiedAt
 ) {
     public static PostDetail from(Post post, boolean isLiked, Long likeCount, int commentCount) {
-        return from(post, isLiked, likeCount, commentCount, post.getViews());
-    }
-
-    public static PostDetail from(Post post, boolean isLiked, Long likeCount, int commentCount, long views) {
         return new PostDetail(
             post.getId(),
             post.getTitle(),
@@ -30,7 +26,7 @@ public record PostDetail(
             List.copyOf(post.getTags()),
             post.getAccountId(),
             post.getNickname(),
-            views,
+            post.getViews(),
             commentCount,
             likeCount,
             isLiked,

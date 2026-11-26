@@ -1,5 +1,7 @@
 # ADR-012 조회수 동기화는 DB 값을 줄이지 않는다
 
+> 2026-11-26: [ADR-017](./adr-017-kafka-view-count.md)로 대체됐다. Redis 값을 DB에 옮기는 동기화가 없어졌고, 조회수는 `views = views + :delta`로만 바뀐다.
+
 ## 배경
 
 조회수는 Redis에서 세고 5분마다 DB로 옮긴다([ADR-001](./adr-001-use-redis-for-view-count.md)). 옮기는 문장은 `SET views = :Redis값`으로, Redis 값을 그대로 덮어썼다.

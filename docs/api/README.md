@@ -142,9 +142,9 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | --- | --- | --- | --- | --- |
 | `GET /api/posts` | PUBLIC | `keyword?` 제목·본문 검색(`%`·`_`·`\`는 글자 그대로 찾음), pageable 기본 `size=20`, `sort=createdAt,DESC`, sort 허용 필드 `createdAt`·`views`·`likeCount`; 선택 JWT는 `isLiked` 계산에 사용 | `200 PageResponse<PostDetail>` | 허용하지 않은 sort 필드 `400 INVALID_INPUT`; 내부 조회 오류 `500` |
 | `POST /api/posts` | USER | body `PostRequest` — 일반 게시글 본문·태그 지정; JWT account ID는 작성자. `ROLE_USER` 전용 | `201 PostSummary` | `400 VALIDATION_ERROR`; 인증·계정 상태 `401/403`; 작성자 `404 USER_NOT_FOUND`; 충돌 `409` |
-| `GET /api/posts/{postId}` | PUBLIC | path `postId` — 조회할 게시글 식별. 선택 JWT가 있으면 개인화 및 사용자별 조회수 증가 | `200 PostDetail` | `404 POST_NOT_FOUND`; 숫자가 아닌 경로는 인증이 없으면 `401 UNAUTHORIZED`, 인증되면 `404 RESOURCE_NOT_FOUND` |
+| `GET /api/posts/{postId}` | PUBLIC | path `postId` — 조회할 게시글 식별. 선택 JWT가 있으면 개인화 및 사용자별 조회수 증가(24시간에 한 번). 증가는 Kafka 소비자가 DB에 반영하므로 이 응답의 `views`에는 아직 빠져 있을 수 있고, 브로커 장애 중이면 건너뛴다 | `200 PostDetail` | `404 POST_NOT_FOUND`; 숫자가 아닌 경로는 인증이 없으면 `401 UNAUTHORIZED`, 인증되면 `404 RESOURCE_NOT_FOUND` |
 | `PUT /api/posts/{postId}` | USER | path `postId` 대상 식별, body `PostRequest` 새 상태. 작성자 또는 ADMIN만 허용 | `200 PostSummary` | `400 VALIDATION_ERROR`; 인증·소유권 `401/403`; `404 POST_NOT_FOUND` |
-| `DELETE /api/posts/{postId}` | USER | path `postId` — 삭제할 게시글과 조회수 정리 대상 식별. 작성자 또는 ADMIN만 허용 | `204 No Content` | 인증·소유권 `401/403`; `404 POST_NOT_FOUND` |
+| `DELETE /api/posts/{postId}` | USER | path `postId` — 삭제할 게시글 식별. 작성자 또는 ADMIN만 허용 | `204 No Content` | 인증·소유권 `401/403`; `404 POST_NOT_FOUND` |
 | `POST /api/posts/{postId}/like` | USER | path `postId` 대상, JWT account ID 중복 방지·개인 상태. `ROLE_USER` 전용 | `200 LikeResult` | 인증 `401/403`; `404 POST_NOT_FOUND`; cooldown·분당 한도·guard 장애 `429 TOO_MANY_REQUESTS` |
 | `DELETE /api/posts/{postId}/like` | USER | path `postId` 대상, JWT account ID의 좋아요만 제거. `ROLE_USER` 전용 | `200 LikeResult` | 인증 `401/403`; `404 POST_NOT_FOUND`; 요청 보호 `429 TOO_MANY_REQUESTS` |
 | `GET /api/posts/{postId}/comments` | PUBLIC | path `postId` 댓글 묶음, pageable 기본 `size=50`, `sort=createdAt,ASC`, sort 허용 필드 `createdAt`; 선택 JWT는 `isLiked` 계산 | `200 PageResponse<CommentDetail>`; 댓글이 없으면 빈 page | 허용하지 않은 sort 필드 `400 INVALID_INPUT`; 내부 조회 오류 `500` |

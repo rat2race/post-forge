@@ -35,10 +35,9 @@ public class PostQueryService {
     public PostDetail getPost(Long postId, Long accountId) {
         Post post = postReader.getById(postId);
 
-        long views = viewCountService.getViewCount(postId);
         LikeResult likeInfo = postLikeService.getLikeInfo(postId, accountId);
         int commentCount = commentQueryService.getCommentCount(postId);
-        return PostDetail.from(post, likeInfo.isLiked(), likeInfo.likeCount(), commentCount, views);
+        return PostDetail.from(post, likeInfo.isLiked(), likeInfo.likeCount(), commentCount);
     }
 
     public PostDetail readPost(Long postId, Long accountId) {
@@ -59,7 +58,6 @@ public class PostQueryService {
             .toList();
 
         Set<Long> likedPostIds = postLikeService.getLikedPostIds(postIds, accountId);
-        Map<Long, Long> viewCounts = viewCountService.getViewCounts(postIds);
         Map<Long, Long> likeCounts = postLikeService.getLikeCounts(postIds);
         Map<Long, Integer> commentCounts = commentQueryService.getCommentCounts(postIds);
 
@@ -68,8 +66,7 @@ public class PostQueryService {
                 post,
                 likedPostIds.contains(post.getId()),
                 likeCounts.getOrDefault(post.getId(), 0L),
-                commentCounts.getOrDefault(post.getId(), 0),
-                viewCounts.getOrDefault(post.getId(), 0L)
+                commentCounts.getOrDefault(post.getId(), 0)
             ))
             .toList();
 

@@ -41,7 +41,8 @@
 | `auth` | `email_verify_send:cooldown:email:*`, `email_verify_send:rate:email:*`, `email_verify_send:lock:email:*` | `auth/email/infrastructure/redis/RedisEmailVerificationRequestStore.java` | email verification request cooldown/rate/lock guard |
 | `auth` | `oauth2_code:*` | `auth/oauth/infrastructure/redis/RedisOAuth2CodeStore.java` | short-lived OAuth exchange code |
 | `auth` | `auth:login:rate:user:*`, `auth:login:rate:ip:*`, `auth:login:fail:*`, `auth:login:lock:*` | `auth/login/infrastructure/redis/RedisLoginAttemptLimiter.java` | login abuse guard |
-| `board` | `post:views:*`, `post:viewed:*`, view dirty/processing keys | `board/view/infrastructure/redis/ViewCountRedisKeys.java` | view count cache, dedupe, sync queue |
+| `board` | `post:viewed:*` | `board/view/infrastructure/redis/ViewCountRedisKeys.java` | 24h per-account view dedupe guard |
+| `board` | Kafka topic `post-viewed`, consumer group `board-view-count` | `board/view/infrastructure/kafka/PostViewedKafkaPublisher.java`, `PostViewedListener.java` | view event keyed by post id; consumer adds to `posts.views` |
 | `board` | `like:cooldown:*`, `like:rate:*` | `board/like/infrastructure/redis/LikeRequestRedisRepository.java` | like abuse guard |
 
 ## 마이그레이션 규칙
