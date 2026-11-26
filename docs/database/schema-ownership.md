@@ -26,7 +26,7 @@
 | --- | --- | --- | --- |
 | `auth` | `accounts` | `auth/account/domain/Account.java` | 계정 identity, OAuth provider identity, account fields, optimistic lock version |
 | `auth` | `account_roles` | `Account.roles` `@CollectionTable` | account role set; `accounts` lifecycle에 종속 |
-| `board` | `posts` | `board/post/domain/Post.java` | 게시글 본문, tags, 조회수, like count, 작성자 account id와 nickname snapshot |
+| `board` | `posts` | `board/post/domain/Post.java` | 게시글 본문, tags, 조회수, like count, 작성자 account id와 nickname 복사본 |
 | `board` | `post_tags` | `Post.tags` `@CollectionTable` | 게시글 tag collection; `posts` lifecycle에 종속 |
 | `board` | `comments` | `board/comment/domain/Comment.java` | 댓글/대댓글 tree; 작성자는 `accounts.id` 값을 `account_id` scalar로 보관 |
 | `board` | `post_like` | `board/like/domain/PostLike.java` | 게시글 좋아요 uniqueness: `(post_id, account_id)` |
@@ -43,6 +43,12 @@
 | `auth` | `auth:login:rate:user:*`, `auth:login:rate:ip:*`, `auth:login:fail:*`, `auth:login:lock:*` | `auth/login/infrastructure/redis/RedisLoginAttemptLimiter.java` | login abuse guard |
 | `board` | `post:views:*`, `post:viewed:*`, view dirty/processing keys | `board/view/infrastructure/redis/ViewCountRedisKeys.java` | view count cache, dedupe, sync queue |
 | `board` | `like:cooldown:*`, `like:rate:*` | `board/like/infrastructure/redis/LikeRequestRedisRepository.java` | like abuse guard |
+
+## Kafka Topics
+
+| Owner | Topic | Source | Notes |
+| --- | --- | --- | --- |
+| `auth` | `account-nickname-changed` | `auth/account/infrastructure/kafka/NicknameChangedPublisher.java` | key accountId, value `NicknameChanged` JSON; consumer `board` group `board-nickname-copy` |
 
 ## 마이그레이션 규칙
 
