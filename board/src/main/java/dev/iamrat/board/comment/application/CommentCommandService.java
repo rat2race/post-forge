@@ -35,7 +35,6 @@ public class CommentCommandService {
             parent.addReply(newComment);
         }
 
-        post.addComment(newComment);
         commentRepository.save(newComment);
 
         return CommentSummary.from(newComment);

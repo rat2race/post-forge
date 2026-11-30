@@ -1,18 +1,14 @@
 package dev.iamrat.board.post.domain;
 
 import dev.iamrat.board.support.persistence.AuditingFields;
-import dev.iamrat.board.comment.domain.Comment;
 import jakarta.persistence.*;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.ToString;
 import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
@@ -64,12 +60,6 @@ public class Post extends AuditingFields {
 	@Column(name = "nickname", nullable = false, length = 50)
 	private String nickname;
 
-	@ToString.Exclude
-	@OrderBy("createdAt DESC")
-	@OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
-	@Builder.Default
-	private Set<Comment> comments = new LinkedHashSet<>();
-
 	public static Post general(String title, String content, Long accountId, String nickname) {
 		return create(title, content, null, accountId, nickname);
 	}
@@ -82,10 +72,6 @@ public class Post extends AuditingFields {
 			.accountId(accountId)
 			.nickname(nickname)
 			.build();
-	}
-
-	public void addComment(Comment comment) {
-		this.comments.add(comment);
 	}
 
 	public void update(String title, String content, List<String> tags) {
