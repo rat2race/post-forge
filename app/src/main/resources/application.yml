@@ -102,6 +102,7 @@ auth:
       ip-limit-per-window: 30
       failure-window-seconds: 300
       failure-limit: 5
+      account-failure-limit: 20
       lock-seconds: 300
 
 jwt:

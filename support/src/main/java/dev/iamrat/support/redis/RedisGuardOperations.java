@@ -19,11 +19,18 @@ public class RedisGuardOperations {
             + "if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end "
             + "return count",
         Long.class);
+    private static final DefaultRedisScript<Long> DECREMENT_IF_PRESENT = new DefaultRedisScript<>(
+        "if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('DECR', KEYS[1]) end return 0",
+        Long.class);
 
     private final RedisTemplate<String, String> redisTemplate;
 
     public Long incrementWithExpiry(String key, long windowSeconds) {
         return redisTemplate.execute(INCREMENT_WITH_EXPIRY, List.of(key), Long.toString(windowSeconds));
+    }
+
+    public void decrementIfPresent(String key) {
+        redisTemplate.execute(DECREMENT_IF_PRESENT, List.of(key));
     }
 
     public boolean markIfAbsent(String key, long ttlSeconds) {

@@ -30,6 +30,7 @@ public class LoginAttemptGuard {
                 properties.getIpLimitPerWindow(),
                 properties.getFailureWindowSeconds(),
                 properties.getFailureLimit(),
+                properties.getAccountFailureLimit(),
                 properties.getLockSeconds()
             ));
 
@@ -43,13 +44,13 @@ public class LoginAttemptGuard {
         }
     }
 
-    public void recordFailure(String username) {
+    public void recordFailure(String username, String clientIp) {
         if (!properties.isEnabled() || isBlank(username)) {
             return;
         }
 
         try {
-            LoginFailureDecision decision = loginAttemptLimiter.recordFailure(normalize(username));
+            LoginFailureDecision decision = loginAttemptLimiter.recordFailure(normalize(username), clientIp);
 
             if (decision == LoginFailureDecision.LOCKED) {
                 throw new CustomException(CommonErrorCode.TOO_MANY_REQUESTS);
@@ -61,14 +62,13 @@ public class LoginAttemptGuard {
         }
     }
 
-    public void clearFailure(String username) {
+    public void clearFailure(String username, String clientIp) {
         if (!properties.isEnabled() || isBlank(username)) {
             return;
         }
 
         try {
-            String normalizedUsername = normalize(username);
-            loginAttemptLimiter.clearFailure(normalizedUsername);
+            loginAttemptLimiter.clearFailure(normalize(username), clientIp);
         } catch (Exception e) {
             log.warn("로그인 성공 후 실패 기록 초기화 실패: {}", e.getClass().getSimpleName());
         }

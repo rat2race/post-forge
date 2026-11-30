@@ -29,11 +29,11 @@ public class LoginService {
         try {
             authentication = authenticationManager.authenticate(authenticationToken);
         } catch (AuthenticationException e) {
-            loginAttemptGuard.recordFailure(username);
+            loginAttemptGuard.recordFailure(username, clientIp);
             throw e;
         }
 
-        loginAttemptGuard.clearFailure(username);
+        loginAttemptGuard.clearFailure(username, clientIp);
 
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         log.info("사용자 로그인: accountId={}", userDetails.accountId());

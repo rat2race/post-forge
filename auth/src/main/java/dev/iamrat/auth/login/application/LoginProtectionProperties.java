@@ -32,5 +32,8 @@ public class LoginProtectionProperties {
     private long failureLimit = 5;
 
     @Min(1)
+    private long accountFailureLimit = 20;
+
+    @Min(1)
     private long lockSeconds = 300;
 }

@@ -8,6 +8,7 @@ public record LoginAttemptEvaluation(
     long ipLimit,
     long failureWindowSeconds,
     long failureLimit,
+    long accountFailureLimit,
     long lockSeconds
 ) {
 }
