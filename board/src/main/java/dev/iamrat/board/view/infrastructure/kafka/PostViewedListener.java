@@ -1,5 +1,6 @@
 package dev.iamrat.board.view.infrastructure.kafka;
 
+import dev.iamrat.board.view.application.PostViewed;
 import dev.iamrat.board.view.application.ViewCountService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -9,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * 한 번 poll한 묶음을 받아 DB에 더하고, 리스너가 돌아온 뒤 컨테이너가 오프셋을 커밋한다(기본 AckMode BATCH).
- * DB 커밋과 오프셋 커밋 사이에 죽으면 그 묶음을 다시 받아 한 번 더 더한다(at-least-once).
+ * DB 커밋과 오프셋 커밋 사이에 죽으면 그 묶음을 다시 받는다(at-least-once). 다시 받은 이벤트는 DB에 함께 저장한 오프셋으로 거른다.
  */
 @Component
 @RequiredArgsConstructor
@@ -31,7 +32,7 @@ public class PostViewedListener {
     )
     public void consume(List<ConsumerRecord<String, String>> records) {
         viewCountService.addViews(records.stream()
-            .map(record -> Long.valueOf(record.value()))
+            .map(record -> new PostViewed(record.partition(), record.offset(), Long.parseLong(record.value())))
             .toList());
     }
 }

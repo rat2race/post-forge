@@ -92,6 +92,11 @@ erDiagram
         timestamp modified_at
         varchar modified_by
     }
+
+    POST_VIEW_OFFSETS {
+        int kafka_partition PK
+        bigint next_offset
+    }
 ```
 
 ## Index Targets

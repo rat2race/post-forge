@@ -12,7 +12,7 @@
 조회 1건을 Kafka 메시지 1건으로 보내고, 소비자가 DB에 더한다.
 
 - 요청: Redis `post:viewed:{postId}:{accountId}`(24시간)로 처음 본 조회만 거르는 것은 그대로 둔다. 처음 본 조회면 토픽 `post-viewed`에 글 id를 키로 보낸다.
-- 소비자: 그룹 `board-view-count`가 한 번 poll한 묶음을 글별로 세어 `UPDATE posts SET views = views + :delta`를 글마다 한 번, 한 트랜잭션으로 실행한다. 리스너가 돌아오면 컨테이너가 오프셋을 커밋한다(Spring Kafka 기본 AckMode `BATCH`). 중복 제거나 DB에 오프셋을 두는 장치는 이번 단계에서 넣지 않는다.
+- 소비자: 그룹 `board-view-count`가 한 번 poll한 묶음을 글별로 세어 `UPDATE posts SET views = views + :delta`를 글마다 한 번, 한 트랜잭션으로 실행한다. 리스너가 돌아오면 컨테이너가 오프셋을 커밋한다(Spring Kafka 기본 AckMode `BATCH`). 중복 제거나 DB에 오프셋을 두는 장치는 이번 단계에서 넣지 않는다. 다시 받은 묶음은 [ADR-020](./adr-020-store-view-offsets-with-views.md)에서 DB에 함께 저장한 오프셋으로 거른다.
 - 그룹이 커밋한 오프셋이 없을 때는 처음부터 읽는다(`auto.offset.reset=earliest`). Kafka 기본값 `latest`면 그룹이 처음 붙기 전에 보낸 조회가 빠진다.
 - 토픽은 브로커 자동 생성에 맡긴다(apache/kafka 기본 `auto.create.topics.enable=true`, 파티션 1개). `NewTopic` 빈을 두면 브로커가 없을 때 애플리케이션 기동이 관리 클라이언트 시간 제한만큼 늦어진다.
 - 설정은 이 발행자와 리스너 안에만 둔다. `spring.kafka.*` 전역 설정과 Kafka 빈을 추가하지 않는다. 다른 이벤트(닉네임 전파 등)가 같은 컨텍스트를 쓸 때 서로의 기본값을 바꾸지 않기 위해서다.
@@ -45,7 +45,7 @@
 
 ## 포기한 것
 
-- 소비자가 DB를 커밋하고 오프셋을 커밋하기 전에 죽으면 그 묶음을 다시 받아 한 번 더 더한다. 한 묶음은 최대 `max.poll.records`(기본 500)건이다. 재현 테스트는 `app/src/test/java/dev/iamrat/app/PostViewedKafkaFaultTest.java`에 있다. 장애 없는 경우(1,000건 발행 → 조회수 1,000)만 돌렸고, 장애 경우(`KAFKA_FAULT=true`)는 아직 돌리지 않았다.
+- 소비자가 DB를 커밋하고 오프셋을 커밋하기 전에 죽으면 그 묶음을 다시 받아 한 번 더 더했다. 한 묶음은 최대 `max.poll.records`(기본 500)건이다. `PostViewedKafkaFaultTest`의 장애 경우(`KAFKA_FAULT=true`)에서 1,000건 발행 → 조회수 1,500으로 재현했고, [ADR-020](./adr-020-store-view-offsets-with-views.md)에서 막았다.
 - DB 반영이 실패하면 기본 오류 처리기가 같은 묶음을 9번 더 시도한 뒤 로그만 남기고 넘어간다. 그 묶음의 조회는 빠진다. 시험하지 않았다.
 - 가드를 먼저 세우고 보내므로, 브로커 장애 중의 조회는 빠지고 그 사람은 24시간 동안 그 글에서 다시 세어지지 않는다.
 - 쓰기 묶기는 poll 한 번 안에서만 된다. 전에는 5분 동안 쌓인 조회가 글마다 UPDATE 한 번이었다. 부하에서 UPDATE 수가 얼마나 늘어나는지는 측정하지 않았다.

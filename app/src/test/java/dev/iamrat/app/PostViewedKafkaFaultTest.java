@@ -120,8 +120,8 @@ class PostViewedKafkaFaultTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "KAFKA_FAULT", matches = "true")
-    @DisplayName("DB 커밋 뒤 오프셋 커밋 전에 죽으면 그 묶음을 한 번 더 센다")
-    void crashAfterDbCommitCountsCrashedBatchTwice() throws Exception {
+    @DisplayName("DB 커밋 뒤 오프셋 커밋 전에 죽어도 다시 받은 묶음을 거르고 한 번씩만 센다")
+    void crashAfterDbCommitCountsEachEventOnce() throws Exception {
         ConcurrentMessageListenerContainer<String, String> container = listener();
         assertThat(container.isRunning()).as("자동 시작이 꺼져 있어야 인터셉터가 자식 컨테이너에 복사된다").isFalse();
         AtomicInteger crashedBatch = new AtomicInteger();
@@ -154,7 +154,7 @@ class PostViewedKafkaFaultTest {
 
         long views = views(postId);
         System.out.printf("N=%d, crashedBatch=%d, views=%d%n", N, crashedBatch.get(), views);
-        assertThat(views).isEqualTo(N + crashedBatch.get());
+        assertThat(views).isEqualTo(N);
     }
 
     @SuppressWarnings("unchecked")

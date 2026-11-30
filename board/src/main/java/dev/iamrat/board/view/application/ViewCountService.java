@@ -4,12 +4,14 @@ import dev.iamrat.board.post.application.PostViewCountService;
 import dev.iamrat.core.global.error.CommonErrorCode;
 import dev.iamrat.core.global.exception.CustomException;
 import java.util.List;
-import java.util.function.Function;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 조회수는 부가 정보라 Redis나 Kafka가 응답하지 않아도 게시글 조회를 막지 않는다(fail-open).
@@ -24,6 +26,7 @@ public class ViewCountService {
     private final ViewCountStore viewCountStore;
     private final PostViewedPublisher postViewedPublisher;
     private final PostViewCountService postViewCountService;
+    private final ViewOffsetStore viewOffsetStore;
 
     public void incrementIfNew(Long postId, Long accountId) {
         if (postId == null) throw new CustomException(CommonErrorCode.INVALID_INPUT);
@@ -42,8 +45,23 @@ public class ViewCountService {
     }
 
     // 한 번 가져온 조회 이벤트를 글별로 묶어 글마다 UPDATE 한 번으로 더한다.
-    public void addViews(List<Long> postIds) {
-        postViewCountService.addViews(postIds.stream()
-            .collect(Collectors.groupingBy(Function.identity(), Collectors.counting())));
+    // 파티션마다 다음 오프셋 행을 잠그고, 그보다 앞선 이벤트는 이미 반영했으니 거른다. 조회수와 오프셋이 같은 트랜잭션에 커밋된다.
+    // 파티션도 글도 번호 순으로 잠가, 묶음 두 개가 같은 행을 반대 순서로 기다리지 않게 한다.
+    @Transactional
+    public void addViews(List<PostViewed> events) {
+        Map<Integer, List<PostViewed>> byPartition = events.stream()
+            .collect(Collectors.groupingBy(PostViewed::partition, TreeMap::new, Collectors.toList()));
+        Map<Long, Long> viewsByPostId = new TreeMap<>();
+        byPartition.forEach((partition, inPartition) -> {
+            long next = viewOffsetStore.lockNextOffset(partition);
+            long last = next - 1;
+            for (PostViewed event : inPartition) {
+                if (event.offset() < next) continue;
+                viewsByPostId.merge(event.postId(), 1L, Long::sum);
+                last = Math.max(last, event.offset());
+            }
+            if (last >= next) viewOffsetStore.saveNextOffset(partition, last + 1);
+        });
+        postViewCountService.addViews(viewsByPostId);
     }
 }

@@ -31,6 +31,7 @@
 | `board` | `comments` | `board/comment/domain/Comment.java` | 댓글/대댓글 tree; 작성자는 `accounts.id` 값을 `account_id` scalar로 보관 |
 | `board` | `post_like` | `board/like/domain/PostLike.java` | 게시글 좋아요 uniqueness: `(post_id, account_id)` |
 | `board` | `comment_like` | `board/like/domain/CommentLike.java` | 댓글 좋아요 uniqueness: `(comment_id, account_id)` |
+| `board` | `post_view_offsets` | `board/view/infrastructure/persistence/ViewOffsetJdbcRepository.java` | 조회 이벤트 소비자의 파티션별 다음 오프셋. `posts.views` UPDATE와 같은 트랜잭션에 쓴다(ADR-020). JPA entity 없이 `JdbcTemplate`으로만 쓴다 |
 
 ## Non-Relational Storage
 
@@ -42,7 +43,7 @@
 | `auth` | `oauth2_code:*` | `auth/oauth/infrastructure/redis/RedisOAuth2CodeStore.java` | short-lived OAuth exchange code |
 | `auth` | `auth:login:rate:user:*`, `auth:login:rate:ip:*`, `auth:login:fail:*`, `auth:login:lock:*` | `auth/login/infrastructure/redis/RedisLoginAttemptLimiter.java` | login abuse guard |
 | `board` | `post:viewed:*` | `board/view/infrastructure/redis/ViewCountRedisKeys.java` | 24h per-account view dedupe guard |
-| `board` | Kafka topic `post-viewed`, consumer group `board-view-count` | `board/view/infrastructure/kafka/PostViewedKafkaPublisher.java`, `PostViewedListener.java` | view event keyed by post id; consumer adds to `posts.views` |
+| `board` | Kafka topic `post-viewed`, consumer group `board-view-count` | `board/view/infrastructure/kafka/PostViewedKafkaPublisher.java`, `PostViewedListener.java` | view event keyed by post id; consumer adds to `posts.views` and skips redelivered offsets via `post_view_offsets` |
 | `board` | `like:cooldown:*`, `like:rate:*` | `board/like/infrastructure/redis/LikeRequestRedisRepository.java` | like abuse guard |
 
 ## 마이그레이션 규칙
