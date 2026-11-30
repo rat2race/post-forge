@@ -1,0 +1,54 @@
+## B0-r1
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+post_create|88|0|40|0|최대값 안 씀(Swapins)
+race|64|0|48|0|최대값 안 씀(Swapins)
+## B1-r1
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+post_create|32|0|12|0|최대값 안 씀(Swapins)
+race|44|0|28|0|최대값 안 씀(Swapins)
+comment_0|276|0|52|0|최대값 안 씀(Swapins)
+comment_1k|3828|7556|20|7556|버림(Swapouts)
+comment_10k|200|0|100|0|최대값 안 씀(Swapins)
+delete_10k|68|0|52|0|최대값 안 씀(Swapins)
+## B2-r1
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+comment_0|368|0|272|0|최대값 안 씀(Swapins)
+comment_1k|136|0|4|0|최대값 안 씀(Swapins)
+comment_10k|48|0|20|0|최대값 안 씀(Swapins)
+delete_10k|8|0|4|0|최대값 안 씀(Swapins)
+login_attack|76|0|76|0|최대값 안 씀(Swapins)
+login_latency|24|0|16|0|최대값 안 씀(Swapins)
+## B3-r1
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+login_attack|48|0|40|0|최대값 안 씀(Swapins)
+login_latency|20|0|20|0|최대값 안 씀(Swapins)
+## B0-r2
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+post_create|16|0|16|0|최대값 안 씀(Swapins)
+race|28|0|24|0|최대값 안 씀(Swapins)
+## B1-r2
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+post_create|24|0|4|0|최대값 안 씀(Swapins)
+race|56|0|52|0|최대값 안 씀(Swapins)
+comment_0|16|0|4|0|최대값 안 씀(Swapins)
+comment_1k|20|0|0|0|최대값 안 씀(Swapins)
+comment_10k|1008|0|1004|0|최대값 안 씀(Swapins)
+delete_10k|36|0|20|0|최대값 안 씀(Swapins)
+## B2-r2
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+comment_0|16|0|12|0|최대값 안 씀(Swapins)
+comment_1k|12|0|4|0|최대값 안 씀(Swapins)
+comment_10k|1252|0|4|0|최대값 안 씀(Swapins)
+delete_10k|8|0|0|0|최대값 안 씀(Swapins)
+login_attack|40|0|28|0|최대값 안 씀(Swapins)
+login_latency|12|0|0|0|최대값 안 씀(Swapins)
+## B3-r2
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+login_attack|24|0|16|0|최대값 안 씀(Swapins)
+login_latency|60|0|44|0|최대값 안 씀(Swapins)
+## B1-r1-redo
+block|swapins_block|swapouts_block|swapins_measure|swapouts_measure|verdict
+post_create|8|0|0|0|최대값 안 씀(Swapins)
+race|4|0|0|0|최대값 안 씀(Swapins)
+comment_0|8|0|4|0|최대값 안 씀(Swapins)
+comment_1k|8|0|8|0|최대값 안 씀(Swapins)

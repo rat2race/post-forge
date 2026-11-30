@@ -36,6 +36,7 @@ Gradle `:app:smoke` task와 `app/src/smoke` source set은 2026-06-11 기준 제�
 | [2026-10-19 업그레이드 전후](./runs/20261019-upgrade-comparison/run-summary.md) | Spring Boot 3.5.14·Spring AI 1.0.7 → 4.1.1·2.0.1 읽기 혼합 비교 | M4 로컬 한 장비, 전후를 번갈아 측정 |
 | [2026-11-20 API별 측정과 병목 추적](./runs/20261120-094832-pf-target-per-api-pgss/run-summary.md) | API 26개의 응답 시간·DB 사용량(pg_stat_statements), 느린 세 개의 EXPLAIN, Prometheus 관측 | Mac mini의 Lima VM, 글 100만 건. 운영 수용량 아님 |
 | [2026-11-20 깊은 페이지 목록·검색 개선 전후](./runs/20261120-231332-pf-target-list-search-index/run-summary.md) | id 먼저 고르기와 trigram 인덱스 적용 전·중간·후 6개 시나리오, pg_stat_statements | Mac mini의 Lima VM, 글 100만 건. 운영 수용량 아님 |
+| [2026-11-30 닉네임 경쟁·댓글 적재·로그인 잠금 수정 전후](./runs/20261130-105400-pf-target-nickname-comment-login/run-summary.md) | ADR-017~019 적용 전후 4개 버전 × 2회. 경쟁 뒤 DB 대조, pg_stat_statements, 로그인 상태 코드·Redis 키 | Mac mini의 Lima VM, 계정 2,000개·글 1,000개·댓글 0개 또는 220만 개. 운영 수용량 아님 |
 
 `runs/`의 endpoint·스크립트·migration 이름은 실행 당시 값이다. 현재 형식에 맞춰 측정 원문을 다시 쓰지 않고, 현재 해석은 `results.md`와 실행 요약에 남긴다.
 파일 형식이 같거나 다르다는 이유만으로 원본을 삭제하지 않는다. 중복 산출물을 정리할 때는 결과와 실행 메타데이터가 남는지 먼저 확인한다.
