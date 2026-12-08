@@ -1,2 +1,0 @@
-Started ApplicationServer in 4.444 seconds
-RSS after load: 483 MB
