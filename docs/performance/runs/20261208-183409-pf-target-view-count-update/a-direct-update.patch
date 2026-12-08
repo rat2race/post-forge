@@ -1,0 +1,160 @@
+From d9e8e5c7aaa2d8810bfbe2c49e037e099717f920 Mon Sep 17 00:00:00 2001
+From: rat <alstlr5414@naver.com>
+Date: Tue, 8 Dec 2026 18:34:47 +0900
+Subject: [PATCH] =?UTF-8?q?perf(board):=20=EC=B8=A1=EC=A0=95=EC=9A=A9?=
+ =?UTF-8?q?=EC=9C=BC=EB=A1=9C=20=EC=A1=B0=ED=9A=8C=EC=88=98=EB=A5=BC=20?=
+ =?UTF-8?q?=EC=A1=B0=ED=9A=8C=EB=A7=88=EB=8B=A4=20DB=EC=97=90=20=EB=B0=94?=
+ =?UTF-8?q?=EB=A1=9C=20=EB=8D=94=ED=95=A8?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 첫 조회 판별은 그대로 Redis 키로 함
+- 첫 조회면 posts.views를 views + 1로 UPDATE하고 바로 커밋함
+- UPDATE는 컨트롤러에서 읽기 트랜잭션보다 먼저 따로 돌림
+- 조회수는 DB 값을 그대로 읽음
+- Redis 버퍼와 비교 측정할 때만 쓰는 빌드라 release에 합치지 않음
+---
+ .../application/PostViewCountService.java     |  5 +++
+ .../board/post/domain/PostRepository.java     |  4 ++
+ .../post/presentation/PostController.java     |  7 +++-
+ .../view/application/ViewCountService.java    | 40 ++-----------------
+ 4 files changed, 18 insertions(+), 38 deletions(-)
+
+diff --git a/board/src/main/java/dev/iamrat/board/post/application/PostViewCountService.java b/board/src/main/java/dev/iamrat/board/post/application/PostViewCountService.java
+index f15ee3fe..eefa6492 100644
+--- a/board/src/main/java/dev/iamrat/board/post/application/PostViewCountService.java
++++ b/board/src/main/java/dev/iamrat/board/post/application/PostViewCountService.java
+@@ -42,6 +42,11 @@ public class PostViewCountService {
+     /**
+      * 조회수를 올리고 DB에 남은 값을 돌려준다. 받은 값이 DB보다 작으면 DB 값을 그대로 둔다.
+      */
++    @Transactional
++    public void incrementViewCount(Long postId) {
++        postRepository.incrementViews(postId);
++    }
++
+     @Transactional
+     public long raiseViewCount(Long postId, long views) {
+         if (postId == null) {
+diff --git a/board/src/main/java/dev/iamrat/board/post/domain/PostRepository.java b/board/src/main/java/dev/iamrat/board/post/domain/PostRepository.java
+index 1212379a..a0126a3c 100644
+--- a/board/src/main/java/dev/iamrat/board/post/domain/PostRepository.java
++++ b/board/src/main/java/dev/iamrat/board/post/domain/PostRepository.java
+@@ -26,6 +26,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
+     int raiseViews(@Param("id") Long id, @Param("views") long views);
+ 
+     // 읽은 값을 다시 쓰지 않고 한 문장으로 더한다. 동시 요청은 행 잠금 순서대로 서로의 결과 위에 더한다.
++    @Modifying
++    @Query("UPDATE Post p SET p.views = p.views + 1 WHERE p.id = :id")
++    void incrementViews(@Param("id") Long id);
++
+     @Modifying
+     @Query("UPDATE Post p SET p.likeCount = p.likeCount + :delta WHERE p.id = :id")
+     void addLikeCount(@Param("id") Long id, @Param("delta") long delta);
+diff --git a/board/src/main/java/dev/iamrat/board/post/presentation/PostController.java b/board/src/main/java/dev/iamrat/board/post/presentation/PostController.java
+index b136e60e..cc09cda1 100644
+--- a/board/src/main/java/dev/iamrat/board/post/presentation/PostController.java
++++ b/board/src/main/java/dev/iamrat/board/post/presentation/PostController.java
+@@ -7,6 +7,7 @@ import dev.iamrat.board.post.application.PostCommandService;
+ import dev.iamrat.board.post.application.PostInteractionService;
+ import dev.iamrat.board.post.application.PostQueryService;
+ import dev.iamrat.board.support.web.SortKeys;
++import dev.iamrat.board.view.application.ViewCountService;
+ import dev.iamrat.core.global.dto.PageResponse;
+ import dev.iamrat.core.account.UserPrincipal;
+ import jakarta.validation.Valid;
+@@ -32,6 +33,7 @@ public class PostController {
+     private final PostCommandService postCommandService;
+     private final PostQueryService postQueryService;
+     private final PostInteractionService postInteractionService;
++    private final ViewCountService viewCountService;
+ 
+     @PostMapping
+     @PreAuthorize("hasRole('USER')")
+@@ -71,7 +73,10 @@ public class PostController {
+         @AuthenticationPrincipal UserPrincipal user
+     ) {
+         Long accountId = optionalAccountId(user);
+-        PostDetail post = postQueryService.readPost(postId, accountId);
++        if (accountId != null) {
++            viewCountService.incrementIfNew(postId, accountId);
++        }
++        PostDetail post = postQueryService.getPost(postId, accountId);
+ 
+         return ResponseEntity.ok(post);
+     }
+diff --git a/board/src/main/java/dev/iamrat/board/view/application/ViewCountService.java b/board/src/main/java/dev/iamrat/board/view/application/ViewCountService.java
+index 04a942a8..cceabb3b 100644
+--- a/board/src/main/java/dev/iamrat/board/view/application/ViewCountService.java
++++ b/board/src/main/java/dev/iamrat/board/view/application/ViewCountService.java
+@@ -4,10 +4,8 @@ import dev.iamrat.board.post.application.PostViewCountService;
+ import dev.iamrat.core.global.error.CommonErrorCode;
+ import dev.iamrat.core.global.exception.CustomException;
+ import java.util.Collections;
+-import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
+-import java.util.Optional;
+ import lombok.RequiredArgsConstructor;
+ import lombok.extern.slf4j.Slf4j;
+ import org.springframework.dao.DataAccessException;
+@@ -40,27 +38,12 @@ public class ViewCountService {
+         if (!firstView) {
+             return;
+         }
+-        try {
+-            if (viewCountStore.findViewCount(postId).isEmpty()) {
+-                cacheQuietly(postId, postViewCountService.getViewCount(postId));
+-            }
+-            viewCountStore.incrementViewCount(postId, 1);
+-            viewCountStore.markDirty(postId);
+-        } catch (DataAccessException e) {
+-            log.warn("조회수 증가 건너뜀(Redis 장애): postId={}", postId);
+-        }
++        postViewCountService.incrementViewCount(postId);
+     }
+ 
+     public long getViewCount(Long postId) {
+         if (postId == null) throw new CustomException(CommonErrorCode.INVALID_INPUT);
+-        Optional<Long> cached;
+-        try {
+-            cached = viewCountStore.findViewCountAndRefreshTtl(postId);
+-        } catch (DataAccessException e) {
+-            log.warn("조회수를 DB 값으로 대신함(Redis 장애): postId={}", postId);
+-            return postViewCountService.getViewCount(postId);
+-        }
+-        return cached.orElseGet(() -> loadFromDb(postId));
++        return postViewCountService.getViewCount(postId);
+     }
+ 
+     public Map<Long, Long> getViewCounts(List<Long> postIds) {
+@@ -68,24 +51,7 @@ public class ViewCountService {
+         if (postIds.isEmpty()) {
+             return Collections.emptyMap();
+         }
+-
+-        Map<Long, Long> result;
+-        try {
+-            result = new HashMap<>(viewCountStore.findViewCounts(postIds));
+-        } catch (DataAccessException e) {
+-            log.warn("조회수를 DB 값으로 대신함(Redis 장애): {}건", postIds.size());
+-            result = new HashMap<>();
+-        }
+-        Map<Long, Long> cached = result;
+-        List<Long> missedIds = postIds.stream()
+-            .filter(postId -> !cached.containsKey(postId))
+-            .toList();
+-
+-        if (!missedIds.isEmpty()) {
+-            result.putAll(loadFromDb(missedIds));
+-        }
+-
+-        return result;
++        return postViewCountService.findViewCounts(postIds);
+     }
+ 
+     public void deleteViewCount(Long postId) {
+-- 
+2.56.0
+
