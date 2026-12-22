@@ -98,9 +98,18 @@ docker compose --env-file .env.local -f docker-compose.local.yml up -d   # Postg
 ./gradlew :app:bootJar    # 실행 jar 생성
 ```
 
-테스트는 스모크 테스트 하나(`ReadEndpointSmokeTest`)입니다. 계정·게시글·댓글·좋아요를 만든 뒤 OSIV를 끈 상태에서
-게시글·댓글·계정 읽기 API가 모두 200인지 봅니다. Testcontainers로 운영과 같은 PostgreSQL 이미지(`pgvector/pgvector:0.8.2-pg18-trixie`)와
-Redis를 띄워 Flyway 이력을 적용하고 `ddl-auto=validate`로 엔티티와 대조하므로 Docker가 필요합니다.
+테스트는 스모크 테스트뿐이고 모두 `app` 모듈에 있습니다. `auth`·`board`는 `app`의 보안 설정과 마이그레이션이 있어야 뜨므로
+조립된 앱에서 모듈별 주요 흐름을 보고, API 28개 가운데 계정 정지(`PUT /api/admin/accounts/{accountId}/status`)를 뺀 27개를 한 번 이상 부릅니다.
+
+| 테스트 | 확인하는 것 |
+|---|---|
+| `AppSmokeTest` | 헬스 체크, 401·400·404 오류 응답. `core`·`support`는 여기서 같이 지나갑니다 |
+| `AuthSmokeTest` | 메일 인증 가입, 로그인, 재발급, 로그아웃, 소셜 로그인, 계정 변경, 관리자 권한 |
+| `BoardSmokeTest` | 글·댓글 작성부터 삭제까지, 좋아요, 조회수 DB 반영, 프로필 변경 |
+| `ReadEndpointSmokeTest` | OSIV를 끈 상태의 게시글·댓글·계정 읽기 API |
+
+Testcontainers로 운영과 같은 PostgreSQL 이미지(`pgvector/pgvector:0.8.2-pg18-trixie`)와 Redis, Mailpit을 띄워 Flyway 이력을 적용하고
+`ddl-auto=validate`로 엔티티와 대조하므로 Docker가 필요합니다.
 
 이 저장소에는 현재 전용 부하 테스트 runner가 없습니다. 과거 k6/Bruno/Grafana/API smoke 산출물은
 [성능 리포트](./docs/performance/README.md)에 historical evidence로 보관합니다.

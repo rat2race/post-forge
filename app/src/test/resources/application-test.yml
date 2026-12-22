@@ -7,8 +7,6 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-  mail:
-    host: localhost
 
 APP_FRONTEND_BASE_URL: http://localhost:3000
 APP_API_BASE_URL: http://localhost:8080
