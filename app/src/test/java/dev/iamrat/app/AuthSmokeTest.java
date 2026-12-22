@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
@@ -150,6 +151,51 @@ class AuthSmokeTest extends SmokeTestSupport {
         mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, bearer(target)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.roles", hasItem("ROLE_ADMIN")));
+    }
+
+    @Test
+    @DisplayName("계정을 정지하면 토큰·재발급·로그인이 막히고 풀면 다시 쓸 수 있다")
+    void adminSuspendsAndRestoresAccount() throws Exception {
+        Account admin = account("suspendactor");
+        Account target = account("suspendtarget");
+        jdbcTemplate.update("insert into account_roles (account_id, role) values (?, 'ADMIN')", admin.getId());
+        String adminBearer = bearerOf(login("suspendactor", PASSWORD));
+        MvcResult targetLogin = login("suspendtarget", PASSWORD);
+        String targetBearer = bearerOf(targetLogin);
+
+        updateStatus(adminBearer, target, "SUSPENDED").andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, targetBearer))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value("FORBIDDEN"));
+        mockMvc.perform(post("/api/auth/token/reissue").cookie(refreshCookie(targetLogin)))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/login").contentType(APPLICATION_JSON).content("""
+                {"username":"suspendtarget","password":"%s"}""".formatted(PASSWORD)))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value("ACCOUNT_NOT_ACTIVE"));
+
+        updateStatus(adminBearer, target, "ACTIVE").andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, targetBearer))
+            .andExpect(status().isOk());
+        login("suspendtarget", PASSWORD);
+    }
+
+    @Test
+    @DisplayName("관리자가 아니면 계정을 정지하지 못한다")
+    void nonAdminCannotSuspendAccount() throws Exception {
+        Account target = account("keptactive");
+
+        updateStatus(bearer(account("notadmin")), target, "SUSPENDED").andExpect(status().isForbidden());
+
+        login("keptactive", PASSWORD);
+    }
+
+    private ResultActions updateStatus(String bearer, Account target, String accountStatus) throws Exception {
+        return mockMvc.perform(put("/api/admin/accounts/{accountId}/status", target.getId())
+            .header(AUTHORIZATION, bearer).contentType(APPLICATION_JSON).content("""
+                {"status":"%s"}""".formatted(accountStatus)));
     }
 
     private String mailedToken(String email) {

@@ -99,12 +99,12 @@ docker compose --env-file .env.local -f docker-compose.local.yml up -d   # Postg
 ```
 
 테스트는 스모크 테스트뿐이고 모두 `app` 모듈에 있습니다. `auth`·`board`는 `app`의 보안 설정과 마이그레이션이 있어야 뜨므로
-조립된 앱에서 모듈별 주요 흐름을 보고, API 28개 가운데 계정 정지(`PUT /api/admin/accounts/{accountId}/status`)를 뺀 27개를 한 번 이상 부릅니다.
+조립된 앱에서 모듈별 주요 흐름을 보고, API 28개를 모두 한 번 이상 부릅니다.
 
 | 테스트 | 확인하는 것 |
 |---|---|
 | `AppSmokeTest` | 헬스 체크, 401·400·404 오류 응답. `core`·`support`는 여기서 같이 지나갑니다 |
-| `AuthSmokeTest` | 메일 인증 가입, 로그인, 재발급, 로그아웃, 소셜 로그인, 계정 변경, 관리자 권한 |
+| `AuthSmokeTest` | 메일 인증 가입, 로그인, 재발급, 로그아웃, 소셜 로그인, 계정 변경, 관리자 권한, 계정 정지 |
 | `BoardSmokeTest` | 글·댓글 작성부터 삭제까지, 좋아요, 조회수 DB 반영, 프로필 변경 |
 | `ReadEndpointSmokeTest` | OSIV를 끈 상태의 게시글·댓글·계정 읽기 API |
 
