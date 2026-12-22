@@ -1,41 +1,31 @@
-# GIT
 .git
 .gitignore
 
-# IDE
 .idea
 .vscode
 *.iml
 
-# BUILD
 .gradle/
 build/
 **/build/
 !gradle/wrapper/gradle-wrapper.jar
 
-# LOG
 logs/
 *.log
 
-# Docker
 Dockerfile*
 
-# prod compose — 이미지에 넣지 않는다. 배포 호스트가 관리한다.
 docker-compose.prod.yml
 
-# env — 값이 든 env 파일은 전부 제외한다.
 .env
 .env.*
 *.env
 
-# DOCS
 docs/
 
-# TEST
 scripts/
 **/src/test/
 
-# LOCAL/UNUSED APP BUILD CONTEXT
 .omx/
 .omc/
 .github/

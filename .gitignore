@@ -1,37 +1,29 @@
-# IDE
 .idea/
 *.iml
 *.iws
 *.ipr
 
-# Gradle
 .gradle/
 build/
 out/
 !gradle-wrapper.jar
 
-# Logs
 logs/
 *.log
 
-# OS
 .DS_Store
 Thumbs.db
 
-# Node (for frontend)
 node_modules/
 dist/
 
-# env — 값이 든 env 파일은 전부 제외한다. 변수명만 있는 예제만 커밋한다.
 .env
 .env.*
 *.env
 !.env.example
 
-# prod 전용 — 레포에 두지 않는다. 배포 호스트가 관리한다.
 docker-compose.prod.yml
 
-# Gemini CLI internal files
 .omx/
 .codex
 .codex-review/
@@ -40,9 +32,7 @@ graphify-out/
 
 docker
 
-# agent/tool local state
 .omc/
 docker-build/
 
-# 측정용 배포·시드 파일
 perf/

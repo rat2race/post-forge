@@ -47,7 +47,6 @@ subprojects {
         tasks.named('test') {
             useJUnitPlatform {
                 if (project.hasProperty('excludeTags')) {
-                    // 쉼표 목록을 받는다: -PexcludeTags=eval,persistence
                     excludeTags(*project.property('excludeTags').toString().split(',')*.trim())
                 }
             }
