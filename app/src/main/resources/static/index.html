@@ -113,10 +113,8 @@ dialog .hint{font-size:.76rem;color:var(--ink-3);margin:.2rem 0 0}
 <script src="/auth.js"></script>
 <script>
 'use strict';
-/* ---------- 상태 ---------- */
 const state = { page:0, replyTo:null };
 
-/* ---------- 유틸 ---------- */
 const $ = (s,el=document)=>el.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dt = s => s ? s.replace('T',' ').slice(0,16) : '';
@@ -124,7 +122,6 @@ let toastT;
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2600); }
 
 
-/* ---------- 인증 ---------- */
 function renderAuth(){
   const el = $('#authbox');
   if (token()) {
@@ -144,10 +141,8 @@ $('#loginForm').addEventListener('submit', async e=>{
     loginDlg.close(); toast('로그인되었습니다');
   } catch(err){ toast(err.message); }
 });
-// 로그인·로그아웃이나 만료로 인증이 바뀌면 다시 그린다(auth.js).
 window.addEventListener('pf-auth', () => { renderAuth(); route(); });
 
-/* ---------- 목록 ---------- */
 async function viewList(){
   const app = $('#app');
   app.innerHTML = `<div id="list" class="loading">LOADING…</div>`;
@@ -171,7 +166,6 @@ async function viewList(){
   } catch(err){ $('#list').textContent = err.message; }
 }
 
-/* ---------- 상세 ---------- */
 async function viewPost(id){
   const app = $('#app');
   app.innerHTML = `<div class="loading">LOADING…</div>`;
@@ -198,7 +192,6 @@ async function viewPost(id){
         </form>
       </section>`;
 
-    /* 댓글: 부모 우선 + 대댓글 들여쓰기 */
     const roots = cs.content.filter(c=>!c.parentId);
     const byParent = {};
     cs.content.filter(c=>c.parentId).forEach(c=>(byParent[c.parentId] ||= []).push(c));
@@ -212,7 +205,6 @@ async function viewPost(id){
     $('#clist').innerHTML = roots.map(r=>cmtHtml(r)+(byParent[r.id]||[]).map(cmtHtml).join('')).join('')
       || `<div class="empty">첫 댓글을 남겨보세요</div>`;
 
-    /* 좋아요 토글 */
     let liked = p.isLiked;
     $('#likeBtn').onclick = async ()=>{
       if (!token()) { loginDlg.showModal(); return; }
@@ -223,7 +215,6 @@ async function viewPost(id){
         $('#likeN').textContent = r.likeCount;
       } catch(err){ toast(err.message); }
     };
-    /* 답글 대상 지정 */
     $('#clist').addEventListener('click', e=>{
       const rb = e.target.closest('[data-reply]');
       if (rb) {
@@ -240,7 +231,6 @@ async function viewPost(id){
           .catch(err=>toast(err.message));
       }
     });
-    /* 댓글 등록 */
     $('#cform').addEventListener('submit', async e=>{
       e.preventDefault();
       try {
@@ -252,7 +242,6 @@ async function viewPost(id){
   } catch(err){ app.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
 }
 
-/* ---------- 글쓰기 ---------- */
 function viewWrite(){
   if (!token()) { location.hash = '#/'; loginDlg.showModal(); return; }
   $('#app').innerHTML = `<a class="back" href="#/">← 목록</a>
@@ -273,7 +262,6 @@ function viewWrite(){
   });
 }
 
-/* ---------- 라우터 ---------- */
 function route(){
   const h = location.hash || '#/';
   const m = h.match(/^#\/post\/(\d+)/);

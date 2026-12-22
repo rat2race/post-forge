@@ -13,11 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
-/**
- * 조회수는 부가 정보라 Redis가 응답하지 않아도 게시글 조회를 막지 않는다(fail-open).
- * 읽기는 DB 값(마지막 동기화 기준, 최대 5분 늦음)으로 돌려주고, 증가·캐시 적재·삭제는 건너뛴다.
- * Redis 호출만 감싼다. DB에 기대는 길의 DB 오류는 숨기지 않는다.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -93,7 +88,6 @@ public class ViewCountService {
         try {
             viewCountStore.deleteViewCount(postId);
         } catch (DataAccessException e) {
-            // 남은 캐시 키는 TTL로 사라지고, 동기화는 없는 게시글을 갱신하지 않는다.
             log.warn("조회수 캐시 삭제 건너뜀(Redis 장애): postId={}", postId);
         }
     }

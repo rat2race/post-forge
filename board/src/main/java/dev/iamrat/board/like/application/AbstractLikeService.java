@@ -11,7 +11,6 @@ import java.util.Set;
 
 public abstract class AbstractLikeService {
 
-    // 행을 실제로 넣거나 지운 요청만 카운터를 1 옮긴다. 이미 그 상태면 아무것도 바꾸지 않고 현재 수를 돌려준다(멱등).
     protected LikeResult likeTarget(Long targetId, Long accountId) {
         validateTargetAndAccount(targetId, accountId);
 

@@ -1,14 +1,3 @@
--- KEYS:
---   KEYS[1]: email send lock key
---   KEYS[2]: email send rate count key
---   KEYS[3]: email send cooldown key
---
--- ARGV:
---   ARGV[1]: rate limit window seconds
---   ARGV[2]: request limit per window
---   ARGV[3]: lock seconds after rate limit
---   ARGV[4]: cooldown seconds between requests
-
 if redis.call("EXISTS", KEYS[1]) == 1 then
   return "LOCKED"
 end

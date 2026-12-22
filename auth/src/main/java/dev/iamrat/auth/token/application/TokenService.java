@@ -86,7 +86,6 @@ public class TokenService {
         );
     }
     
-    // Redis가 응답하지 않으면 통과시킨다. 정지는 드문 일이고, 막으면 Redis 장애가 로그인한 사용자의 모든 요청을 막는다.
     private boolean isBlocked(Long accountId) {
         try {
             return blockedAccountStore.isBlocked(accountId);

@@ -15,7 +15,6 @@ public class NicknameCopyUpdater {
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
 
-    // 닉네임 변경과 같은 트랜잭션에서 돈다. 복사본을 고치지 못하면 닉네임 변경도 되돌린다.
     @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
     public void on(NicknameChanged event) {

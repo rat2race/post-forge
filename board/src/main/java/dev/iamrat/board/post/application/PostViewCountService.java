@@ -39,9 +39,6 @@ public class PostViewCountService {
         return result;
     }
 
-    /**
-     * 조회수를 올리고 DB에 남은 값을 돌려준다. 받은 값이 DB보다 작으면 DB 값을 그대로 둔다.
-     */
     @Transactional
     public long raiseViewCount(Long postId, long views) {
         if (postId == null) {

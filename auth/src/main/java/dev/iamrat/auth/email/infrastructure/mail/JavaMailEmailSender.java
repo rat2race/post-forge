@@ -28,7 +28,6 @@ public class JavaMailEmailSender implements EmailSender {
     public void sendVerificationEmail(String toEmail, String token) {
         String verificationUrl = emailVerificationProperties.getVerificationBaseUrl() + "?token=" + token;
 
-        // 수신자 주소는 개인정보이고 인증 URL에는 일회용 토큰이 있어 둘 다 로그에 남기지 않는다.
         log.info("이메일 인증 링크 발송");
 
         try {
@@ -45,7 +44,6 @@ public class JavaMailEmailSender implements EmailSender {
             mailSender.send(message);
 
         } catch (MailException | MessagingException e) {
-            // 메일 예외 메시지에는 수신자 주소·인증 링크가 실릴 수 있어 실패 종류만 남긴다.
             log.error("이메일 발송 실패: {}", e.getClass().getSimpleName());
             throw new CustomException(AuthErrorCode.EMAIL_SEND_FAILED);
         }

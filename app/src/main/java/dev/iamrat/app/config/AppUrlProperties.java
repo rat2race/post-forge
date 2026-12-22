@@ -8,11 +8,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
-/**
- * 도메인은 환경변수로만 받는다. yml에 기본값을 두면 배포 서버에서 환경변수를 빠뜨려도
- * 앱이 그대로 떠서 localhost로 리다이렉트하고, 로컬 테스트로는 절대 잡히지 않는다.
- * 뒤에 경로를 붙여 쓰므로 끝 슬래시도 막는다.
- */
 @Getter
 @Setter
 @Validated

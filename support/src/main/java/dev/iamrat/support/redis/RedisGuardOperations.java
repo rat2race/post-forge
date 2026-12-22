@@ -12,8 +12,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class RedisGuardOperations {
     private static final String MARKER_VALUE = "1";
-    // INCR와 만료 설정을 한 번에 실행한다. 따로 보내면 그 사이 연결이 끊길 때 만료 없는 카운터가 남아 그 키의 요청이 영원히 막힌다.
-    // 첫 증가가 아니라 "만료가 없을 때" 거는 것은 예전 결함으로 남은 키도 다음 증가에서 고치기 위해서다.
     private static final DefaultRedisScript<Long> INCREMENT_WITH_EXPIRY = new DefaultRedisScript<>(
         "local count = redis.call('INCR', KEYS[1]) "
             + "if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end "

@@ -82,7 +82,6 @@ public class ExceptionResponseHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException e) {
-        // 예외 메시지에는 거절된 값(비밀번호 등)이 그대로 실리므로 필드 이름과 위반 코드만 남긴다.
         log.warn("MethodArgumentNotValidException: {}", e.getBindingResult().getFieldErrors().stream()
             .map(error -> error.getField() + ":" + error.getCode())
             .toList());
@@ -99,14 +98,12 @@ public class ExceptionResponseHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException(HttpMessageNotReadableException e) {
-        // 파싱 오류 메시지에는 본문 조각이 실린다. 원인 종류만 남긴다.
         log.warn("HttpMessageNotReadableException: {}", e.getMostSpecificCause().getClass().getSimpleName());
         return buildErrorResponse(CommonErrorCode.INVALID_INPUT);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e) {
-        // 보낸 값에 토큰 같은 비밀값이 들어올 수 있어 변수 이름과 기대 타입만 남긴다.
         log.warn("Invalid path variable: {} cannot be converted to {}",
             e.getName(), e.getRequiredType() != null ? e.getRequiredType().getSimpleName() : "unknown");
         return buildErrorResponse(CommonErrorCode.INVALID_INPUT);
@@ -148,7 +145,6 @@ public class ExceptionResponseHandler {
         return buildErrorResponse(CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
-    // 둘 다 MVC 디스패치 중에 나서 아래 Exception 처리가 500으로 바꾼다. 먼저 잡아 405·415로 응답하고, 예외가 채운 Allow·Accept 헤더를 붙인다.
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
         log.warn("HttpRequestMethodNotSupportedException: {}", e.getMethod());
@@ -167,7 +163,6 @@ public class ExceptionResponseHandler {
         return buildErrorResponse(CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
-    /** 무결성 위반 메시지에는 충돌한 값(이메일 등)이 실리므로 SQLState와 제약 이름만 꺼낸다. */
     private static String constraintOf(Throwable e) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             if (cause instanceof SQLException sql) {
