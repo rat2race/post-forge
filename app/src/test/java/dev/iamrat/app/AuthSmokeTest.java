@@ -62,7 +62,6 @@ class AuthSmokeTest extends SmokeTestSupport {
         account("rotateuser");
         Cookie oldCookie = refreshCookie(login("rotateuser", PASSWORD));
 
-        Thread.sleep(1_100);
         MvcResult reissued = mockMvc.perform(post("/api/auth/token/reissue").cookie(oldCookie))
             .andExpect(status().isOk())
             .andReturn();

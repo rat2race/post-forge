@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(properties = "spring.config.import=optional:classpath:application-monitoring.yml")
+@SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 abstract class SmokeTestSupport {

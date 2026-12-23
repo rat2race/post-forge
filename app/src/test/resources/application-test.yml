@@ -3,10 +3,6 @@ spring:
     url: jdbc:tc:pgvector:0.8.2-pg18-trixie:///postforge
     username: test
     password: test
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
 
 APP_FRONTEND_BASE_URL: http://localhost:3000
 APP_API_BASE_URL: http://localhost:8080
