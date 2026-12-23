@@ -41,13 +41,14 @@
 | `auth` | `email_verify_send:cooldown:email:*`, `email_verify_send:rate:email:*`, `email_verify_send:lock:email:*` | `auth/email/infrastructure/redis/RedisEmailVerificationRequestStore.java` | email verification request cooldown/rate/lock guard |
 | `auth` | `oauth2_code:*` | `auth/oauth/infrastructure/redis/RedisOAuth2CodeStore.java` | short-lived OAuth exchange code |
 | `auth` | `auth:login:rate:user:*`, `auth:login:rate:ip:*`, `auth:login:fail:*`, `auth:login:lock:*` | `auth/login/infrastructure/redis/RedisLoginAttemptLimiter.java` | login abuse guard |
+| `auth` | `account:blocked:*` | `auth/account/infrastructure/redis/RedisBlockedAccountStore.java` | 정지한 계정의 access token 차단 표시(ADR-015) |
 | `board` | `post:views:*`, `post:viewed:*`, view dirty/processing keys | `board/view/infrastructure/redis/ViewCountRedisKeys.java` | view count cache, dedupe, sync queue |
 | `board` | `like:cooldown:*`, `like:rate:*` | `board/like/infrastructure/redis/LikeRequestRedisRepository.java` | like abuse guard |
 
 ## 마이그레이션 규칙
 
 런타임 마이그레이션은 `app/src/main/resources/db/migration/`의 `VNNNN__description.sql`에 둔다.
-현재 이력은 `V0000`(baseline)과 `V0001`(학습 표 삭제)이다. 이후 스키마 변경은 `V0002`부터 순번으로 쌓는다. 단독 개발이라 브랜치 사이 번호 충돌을 따로 막지 않는다. 신규 빈 DB는 `V0000` baseline부터 실행하고, production-like 환경은 Flyway 적용 후 Hibernate `validate`로 mapping 불일치를 잡는다.
+현재 이력은 `V0000`(baseline), `V0001`(학습 표 삭제), `V0002`(글 최신순 인덱스), `V0003`(글 검색 인덱스)이다. 이후 스키마 변경은 `V0004`부터 순번으로 쌓는다. 단독 개발이라 브랜치 사이 번호 충돌을 따로 막지 않는다. 신규 빈 DB는 `V0000` baseline부터 실행하고, production-like 환경은 Flyway 적용 후 Hibernate `validate`로 mapping 불일치를 잡는다.
 로컬 개발도 `application.yml` 기준으로 Flyway가 기본 활성화되고 Hibernate는 `validate`를 사용한다. 테스트도 Testcontainers로 compose·운영과 같은 PostgreSQL 이미지를 띄워 Flyway 이력을 적용하고 `validate`로 대조한다. 기존 non-empty DB 편입만 아래의 1회성 baseline 절차를 따른다.
 
 각 migration은 primary owner 하나를 갖고 다음 header에 호환성, rollback, 검증 방법을 남긴다.

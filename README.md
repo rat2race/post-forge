@@ -47,7 +47,7 @@ PostForge는 회원가입·로그인과 게시글·댓글·좋아요·조회수�
 테이블·Redis key 소유권은 [DB Schema Ownership](./docs/database/schema-ownership.md)이 정본입니다.
 관계 시각화는 [MVP ERD](./docs/database/postforge-mvp-erd.md)를 봅니다.
 
-신규 DB는 Flyway `V0000__baseline_schema.sql`부터 차례로 적용해 만듭니다. 이후 변경은 `V0002`부터 쌓습니다.
+신규 DB는 Flyway `V0000__baseline_schema.sql`부터 차례로 적용해 만듭니다. 지금은 `V0003`까지 있고, 다음 변경은 `V0004`부터 쌓습니다.
 옛 이력이 적용된 DB는 고쳐 쓰지 않고 DB를 지우고 다시 만듭니다. 로컬은 `docker exec postforge-db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "drop database postforge" -c "create database postforge"'` 뒤 재기동합니다.
 모든 프로필은 `ddl-auto=validate`로 entity와 schema의 일치만 검증합니다.
 
