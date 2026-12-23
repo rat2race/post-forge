@@ -39,24 +39,8 @@ subprojects {
             options.compilerArgs << '-parameters'
         }
 
-        tasks.withType(Javadoc).configureEach {
-            options.encoding = 'UTF-8'
-            options.addStringOption('Xdoclint:none', '-quiet')
-        }
-
         tasks.named('test') {
-            useJUnitPlatform {
-                if (project.hasProperty('excludeTags')) {
-                    excludeTags(*project.property('excludeTags').toString().split(',')*.trim())
-                }
-            }
-        }
-    }
-
-    plugins.withType(JavaLibraryPlugin) {
-        java {
-            withSourcesJar()
-            withJavadocJar()
+            useJUnitPlatform()
         }
     }
 }

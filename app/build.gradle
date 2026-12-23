@@ -3,10 +3,6 @@ plugins {
     id "org.springframework.boot"
 }
 
-bootJar {
-    mainClass = 'dev.iamrat.app.ApplicationServer'
-}
-
 dependencies {
     implementation project(':core')
     implementation project(':support')
@@ -34,9 +30,6 @@ dependencies {
 
 tasks.named('bootJar') {
     archiveFileName = 'app.jar'
-    layered {
-        enabled = true
-    }
 }
 
 tasks.named('bootRun') {

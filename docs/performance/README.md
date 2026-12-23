@@ -47,7 +47,7 @@ Gradle `:app:smoke` task와 `app/src/smoke` source set은 2026-06-11 기준 제�
 성능 부하 실행은 전용 모듈로 유지하지 않으며, 필요할 때 수동 k6/Bruno 실행 또는 별도 CI smoke suite로 수행하고 산출물을 `docs/performance/runs/<run>/`에 남긴다.
 
 ```bash
-./gradlew check -PexcludeTags=eval
+./gradlew check
 ./gradlew :app:bootJar
 ```
 

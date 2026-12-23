@@ -35,9 +35,6 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Grant Gradle permission
-        run: chmod +x gradlew
-
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
 
@@ -47,7 +44,6 @@ jobs:
       - name: Run tests
         run: |
           ./gradlew check \
-            -PexcludeTags=eval \
             --build-cache \
             --no-daemon
 
@@ -78,9 +74,6 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-
-      - name: Grant Gradle permission
-        run: chmod +x gradlew
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
