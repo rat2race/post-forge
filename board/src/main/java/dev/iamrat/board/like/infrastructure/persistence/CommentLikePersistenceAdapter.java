@@ -18,11 +18,6 @@ public class CommentLikePersistenceAdapter implements CommentLikeStore {
     private final AuditorAware<String> auditorAware;
 
     @Override
-    public boolean existsByCommentIdAndAccountId(Long commentId, Long accountId) {
-        return commentLikeRepository.existsByComment_IdAndAccountId(commentId, accountId);
-    }
-
-    @Override
     public boolean insertIfAbsent(Long commentId, Long accountId) {
         return commentLikeRepository.insertIfAbsent(commentId, accountId, LocalDateTime.now(clock), auditorAware.getCurrentAuditor().orElseThrow()) == 1;
     }

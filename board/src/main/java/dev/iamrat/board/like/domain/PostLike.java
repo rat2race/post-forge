@@ -13,9 +13,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -30,9 +27,6 @@ import org.hibernate.annotations.OnDeleteAction;
     indexes = @Index(name = "idx_post_like_account_post", columnList = "account_id, post_id")
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@AllArgsConstructor
-@Builder
-@Getter
 public class PostLike extends AuditingFields {
 
     @Id
@@ -46,12 +40,5 @@ public class PostLike extends AuditingFields {
 
     @Column(name = "account_id", nullable = false)
     private Long accountId;
-
-    public static PostLike of(Post post, Long accountId) {
-        return PostLike.builder()
-            .post(post)
-            .accountId(accountId)
-            .build();
-    }
 
 }

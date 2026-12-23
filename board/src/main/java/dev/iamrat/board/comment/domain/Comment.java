@@ -89,8 +89,4 @@ public class Comment extends AuditingFields {
         this.replies.add(comment);
         comment.parent = this;
     }
-
-    public void removeReply(Comment comment) {
-        this.replies.remove(comment);
-    }
 }

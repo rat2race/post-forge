@@ -60,10 +60,6 @@ public class Post extends AuditingFields {
 	@Column(name = "nickname", nullable = false, length = 50)
 	private String nickname;
 
-	public static Post general(String title, String content, Long accountId, String nickname) {
-		return create(title, content, null, accountId, nickname);
-	}
-
 	public static Post create(String title, String content, List<String> tags, Long accountId, String nickname) {
 		return Post.builder()
 			.title(title)
@@ -88,10 +84,6 @@ public class Post extends AuditingFields {
 			.map(String::strip)
 			.distinct()
 			.collect(Collectors.toCollection(ArrayList::new));
-	}
-
-	public void updateViews(Long count) {
-		this.views = count;
 	}
 
 }
