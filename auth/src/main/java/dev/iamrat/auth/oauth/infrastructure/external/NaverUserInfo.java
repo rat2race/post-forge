@@ -1,12 +1,13 @@
 package dev.iamrat.auth.oauth.infrastructure.external;
 
+import dev.iamrat.auth.oauth.application.OAuth2UserProfile;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 
 public record NaverUserInfo(
     Map<String, Object> attributes
-) implements OAuth2UserInfo {
+) implements OAuth2UserProfile {
 
     public NaverUserInfo {
         attributes = extractResponse(attributes);
@@ -26,11 +27,6 @@ public record NaverUserInfo(
     @Override
     public String getId() {
         return Objects.toString(attributes.get("id"), null);
-    }
-
-    @Override
-    public String getName() {
-        return Objects.toString(attributes.get("name"), null);
     }
 
     @Override

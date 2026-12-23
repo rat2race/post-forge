@@ -26,7 +26,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     
     @Override
     public OAuth2User loadUser(OAuth2UserRequest userRequest) throws OAuth2AuthenticationException {
-        OAuth2User oAuth2User = loadOAuth2User(userRequest);
+        OAuth2User oAuth2User = super.loadUser(userRequest);
         
         String registrationId = userRequest.getClientRegistration().getRegistrationId();
         OAuth2UserProfile userProfile = getUserProfile(registrationId, oAuth2User);
@@ -54,10 +54,6 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         }
     }
 
-    protected OAuth2User loadOAuth2User(OAuth2UserRequest oAuth2UserRequest) {
-        return super.loadUser(oAuth2UserRequest);
-    }
-    
     private OAuth2UserProfile getUserProfile(String registrationId, OAuth2User oAuth2User) {
         return switch (registrationId) {
             case "google" -> new GoogleUserInfo(oAuth2User.getAttributes());
