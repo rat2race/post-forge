@@ -122,7 +122,7 @@ Testcontainers로 운영과 같은 PostgreSQL 이미지(`pgvector/pgvector:0.8.2
 ```text
 <type>/<짧은-설명> 브랜치
 -> release/postforge-skill 대상 PR
--> APP-CI 테스트
+-> APP-CI 테스트 + Claude 리뷰
 -> merge commit으로 병합
 -> 테스트, :app:bootJar, Dockerfile.runtime
 -> Docker Hub postforge-skill: latest + commit SHA

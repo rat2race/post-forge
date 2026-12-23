@@ -56,4 +56,6 @@ refactor(app): 모듈이 쓰는 빈을 각 모듈로 옮김
 - 본문에는 무엇을 왜 바꿨는지와 확인한 방법을 적는다.
 - 게시판 작업의 PR 대상은 `release/postforge-skill`이다. 기본 브랜치가 `master`라 PR을 열 때 직접 고른다(`gh pr create --base release/postforge-skill`).
 - 병합 전 CI(APP-CI) 테스트가 통과해야 한다. 문서만 바꾼 PR에서도 돈다.
+- PR을 열거나 커밋을 더하면 Claude가 리뷰해 인라인 코멘트와 요약 코멘트를 남긴다. draft, fork, Dependabot PR은 리뷰하지 않는다. 지적은 고치거나 반영하지 않는 이유를 답한 뒤 병합한다.
+- PR의 코드 줄 코멘트나 리뷰 본문에 `@claude`를 쓰면 Claude가 답한다. 답만 하고 커밋은 하지 않는다. 대화 탭의 일반 코멘트는 `claude-mention.yml`이 기본 브랜치에도 있어야 동작한다.
 - Squash하지 않고 merge commit으로 병합한다.
