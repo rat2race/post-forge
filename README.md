@@ -116,18 +116,20 @@ Testcontainers로 운영과 같은 PostgreSQL 이미지(`pgvector/pgvector:0.8.2
 
 ## Docker And Deployment
 
-이미지 빌드·게시는 수동 실행만 합니다. `release/postforge`에서 Actions의 APP-CI를 `workflow_dispatch`로 실행하면
-테스트 성공 후 Spring Boot layered jar 기반 runtime image를 만들어 Docker Hub에 `latest`와 commit SHA tag로 게시합니다.
-`release/postforge` push와 PR은 테스트만 돌리고 이미지를 만들지 않습니다. `Dockerfile.runtime`은 non-root 사용자로 실행하며
-dependency와 application layer를 분리해 registry cache 효율을 높입니다.
+작업 브랜치에서 `release/postforge-skill`로 PR을 보내고, 병합되면 이미지가 게시됩니다. 브랜치 이름과 PR 규칙은
+[Git 컨벤션](./docs/git-convention.md)을 따릅니다.
 
 ```text
-workflow_dispatch (release/postforge)
--> ./gradlew check -PexcludeTags=eval
--> ./gradlew :app:bootJar
--> Dockerfile.runtime
--> Docker Hub latest + commit SHA
+<type>/<짧은-설명> 브랜치
+-> release/postforge-skill 대상 PR
+-> APP-CI 테스트
+-> merge commit으로 병합
+-> 테스트, :app:bootJar, Dockerfile.runtime
+-> Docker Hub postforge-skill: latest + commit SHA
 ```
+
+PR에서는 테스트만 돌리고 이미지를 만들지 않습니다. 문서만 바꾼 병합도 이미지를 만들지 않습니다. 서버 반영은 이미지를 받아
+직접 합니다. `Dockerfile.runtime`은 non-root 사용자로 실행하며 dependency와 application layer를 분리해 registry cache 효율을 높입니다.
 
 ## 문서
 
