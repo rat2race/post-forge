@@ -32,6 +32,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.31.2
     container_name: postforge-mailpit
+    environment:
+      MP_SMTP_DISABLE_RDNS: "true"
     ports:
       - "1025:1025"
       - "8025:8025"
