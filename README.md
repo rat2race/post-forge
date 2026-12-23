@@ -15,10 +15,6 @@ PostForge는 회원가입·로그인과 게시글·댓글·좋아요·조회수�
 
 ## Architecture
 
-![PostForge Architecture](./docs/images/PostForge_Architecture_v4.png)
-
-다이어그램 원본은 [PostForge_Architecture_v4.svg](./docs/images/PostForge_Architecture_v4.svg)다. 그림은 뉴스 자동 게시 시절의 구조다.
-
 5개 Gradle 모듈로 구성된 DDD-lite 모듈러 모놀리스입니다.
 
 - `app`: 실행 조립과 route/security/OpenAPI 정책
