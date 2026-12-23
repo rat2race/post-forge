@@ -6,8 +6,6 @@ import java.util.stream.Stream;
 final class PostForgeOpenApiRoutes {
     static final String[] AUTH = {
             "/api/auth/**",
-            "/api/user/account",
-            "/api/user/account/**",
             "/api/admin/accounts/**"
     };
     static final String[] BOARD = {

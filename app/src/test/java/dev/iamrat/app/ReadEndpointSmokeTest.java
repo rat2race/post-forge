@@ -37,7 +37,7 @@ class ReadEndpointSmokeTest extends SmokeTestSupport {
         Map<String, Integer> failures = new LinkedHashMap<>();
         for (String path : List.of(
             "/api/posts", "/api/posts/" + postId, "/api/posts/" + postId + "/comments",
-            "/api/user/account", "/api/user/profile")) {
+            "/api/user/profile")) {
             record(failures, path + " (로그인)", mockMvc.perform(get(path).header(AUTHORIZATION, bearer)).andReturn().getResponse().getStatus());
         }
         for (String path : List.of("/api/posts", "/api/posts/" + postId, "/api/posts/" + postId + "/comments")) {
