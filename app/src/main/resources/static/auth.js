@@ -3,7 +3,7 @@ const token  = () => localStorage.getItem('pf.token');
 const meName = () => localStorage.getItem('pf.name');
 const session = () => localStorage.getItem('pf.session');
 
-const { api, post, login, logout } = (() => {
+const { api, login, logout } = (() => {
   const changed = () => window.dispatchEvent(new Event('pf-auth'));
   const bearer = t => t ? { Authorization: 'Bearer ' + t } : {};
   async function failure(res){
@@ -82,5 +82,5 @@ const { api, post, login, logout } = (() => {
     if (e.key === 'pf.session' || e.key === null) changed();
   });
 
-  return { api, post: (path, body) => api(path, { method:'POST', body: JSON.stringify(body) }), login, logout };
+  return { api, login, logout };
 })();

@@ -1,6 +1,6 @@
 package dev.iamrat.board.profile.presentation;
 
-import dev.iamrat.board.profile.application.ProfileService;
+import dev.iamrat.core.account.AccountProfileManager;
 import dev.iamrat.core.account.UserPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,11 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 public class ProfileController {
 
-    private final ProfileService profileService;
+    private final AccountProfileManager accountProfileManager;
 
     @GetMapping
     public ResponseEntity<ProfileResponse> getProfile(@AuthenticationPrincipal UserPrincipal user) {
-        return ResponseEntity.ok(ProfileResponse.from(profileService.getProfile(user.getAccountId())));
+        return ResponseEntity.ok(ProfileResponse.from(accountProfileManager.getProfile(user.getAccountId())));
     }
 
     @PatchMapping("/nickname")
@@ -31,7 +31,7 @@ public class ProfileController {
         @AuthenticationPrincipal UserPrincipal user,
         @RequestBody @Valid ProfileNicknameUpdateRequest request
     ) {
-        profileService.updateNickname(user.getAccountId(), request.nickname());
+        accountProfileManager.updateNickname(user.getAccountId(), request.nickname());
         return ResponseEntity.noContent().build();
     }
 
@@ -40,7 +40,7 @@ public class ProfileController {
         @AuthenticationPrincipal UserPrincipal user,
         @RequestBody @Valid ProfilePasswordUpdateRequest request
     ) {
-        profileService.updatePassword(user.getAccountId(), request.currentPassword(), request.newPassword());
+        accountProfileManager.updatePassword(user.getAccountId(), request.currentPassword(), request.newPassword());
         return ResponseEntity.noContent().build();
     }
 }

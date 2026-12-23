@@ -13,10 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountQueryService {
     private final AccountRepository accountRepository;
 
-    public Optional<Account> findById(Long accountId) {
-        return accountRepository.findById(accountId);
-    }
-
     public Optional<Account> findWithRolesById(Long accountId) {
         return accountRepository.findWithRolesById(accountId);
     }

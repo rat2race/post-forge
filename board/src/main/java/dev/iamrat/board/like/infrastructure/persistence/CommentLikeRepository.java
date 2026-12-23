@@ -13,8 +13,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CommentLikeRepository extends JpaRepository<CommentLike, Long> {
 
-    boolean existsByComment_IdAndAccountId(Long commentId, Long accountId);
-
     long countByComment_Id(Long commentId);
 
     @Query("SELECT cl.comment.id, COUNT(cl) FROM CommentLike cl WHERE cl.comment.id IN :commentIds GROUP BY cl.comment.id")

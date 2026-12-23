@@ -7,7 +7,6 @@ import dev.iamrat.auth.token.application.TokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -19,7 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/auth/token")
 @RequiredArgsConstructor
-@Slf4j
 public class JwtController {
 	private final TokenService tokenService;
 	private final CookieProvider cookieProvider;

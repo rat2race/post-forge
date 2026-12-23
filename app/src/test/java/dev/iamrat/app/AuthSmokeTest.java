@@ -7,7 +7,6 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.LOCATION;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -62,12 +61,11 @@ class AuthSmokeTest extends SmokeTestSupport {
         account("rotateuser");
         Cookie oldCookie = refreshCookie(login("rotateuser", PASSWORD));
 
-        Thread.sleep(1_100);
         MvcResult reissued = mockMvc.perform(post("/api/auth/token/reissue").cookie(oldCookie))
             .andExpect(status().isOk())
             .andReturn();
 
-        mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, bearerOf(reissued)))
+        mockMvc.perform(get("/api/user/profile").header(AUTHORIZATION, bearerOf(reissued)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.username").value("rotateuser"));
         mockMvc.perform(post("/api/auth/token/reissue").cookie(oldCookie))
@@ -109,29 +107,11 @@ class AuthSmokeTest extends SmokeTestSupport {
             .andReturn();
 
         assertThat(refreshCookie(exchanged)).isNotNull();
-        mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, bearerOf(exchanged)))
+        mockMvc.perform(get("/api/user/profile").header(AUTHORIZATION, bearerOf(exchanged)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.isOAuthUser").value(true));
         mockMvc.perform(post("/api/auth/oauth2/exchange").contentType(APPLICATION_JSON).content(json))
             .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @DisplayName("계정 경로로 닉네임과 비밀번호를 바꾼다")
-    void updatesAccount() throws Exception {
-        String bearer = bearer(account("accountuser"));
-
-        mockMvc.perform(patch("/api/user/account/nickname").header(AUTHORIZATION, bearer).contentType(APPLICATION_JSON).content("""
-                {"nickname":"바뀐계정"}"""))
-            .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, bearer))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.nickname").value("바뀐계정"));
-
-        mockMvc.perform(patch("/api/user/account/password").header(AUTHORIZATION, bearer).contentType(APPLICATION_JSON).content("""
-                {"currentPassword":"%s","newPassword":"Changed1234!"}""".formatted(PASSWORD)))
-            .andExpect(status().isNoContent());
-        login("accountuser", "Changed1234!");
     }
 
     @Test
@@ -148,7 +128,7 @@ class AuthSmokeTest extends SmokeTestSupport {
         mockMvc.perform(put(grant, target.getId()).header(AUTHORIZATION, bearerOf(login("adminactor", PASSWORD))))
             .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, bearer(target)))
+        mockMvc.perform(get("/api/user/profile").header(AUTHORIZATION, bearer(target)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.roles", hasItem("ROLE_ADMIN")));
     }
@@ -165,7 +145,7 @@ class AuthSmokeTest extends SmokeTestSupport {
 
         updateStatus(adminBearer, target, "SUSPENDED").andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, targetBearer))
+        mockMvc.perform(get("/api/user/profile").header(AUTHORIZATION, targetBearer))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.error").value("FORBIDDEN"));
         mockMvc.perform(post("/api/auth/token/reissue").cookie(refreshCookie(targetLogin)))
@@ -177,7 +157,7 @@ class AuthSmokeTest extends SmokeTestSupport {
 
         updateStatus(adminBearer, target, "ACTIVE").andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/api/user/account").header(AUTHORIZATION, targetBearer))
+        mockMvc.perform(get("/api/user/profile").header(AUTHORIZATION, targetBearer))
             .andExpect(status().isOk());
         login("suspendtarget", PASSWORD);
     }

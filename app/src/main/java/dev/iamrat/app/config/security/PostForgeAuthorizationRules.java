@@ -38,8 +38,6 @@ public class PostForgeAuthorizationRules {
 
     private static final String[] USER_OR_ADMIN = {
             "/api/auth/logout",
-            "/api/user/account",
-            "/api/user/account/**",
             "/api/user/profile",
             "/api/user/profile/**",
             "/api/posts",

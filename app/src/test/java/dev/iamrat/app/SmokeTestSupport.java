@@ -9,7 +9,6 @@ import dev.iamrat.auth.account.application.AccountCommandService;
 import dev.iamrat.auth.account.domain.Account;
 import dev.iamrat.auth.security.infrastructure.principal.AccountAuthorityMapper;
 import dev.iamrat.auth.token.application.TokenIssuer;
-import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,8 +21,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.ObjectMapper;
 
-@Tag("integration")
-@SpringBootTest(properties = "spring.config.import=optional:classpath:application-monitoring.yml")
+@SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 abstract class SmokeTestSupport {

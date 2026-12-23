@@ -5,7 +5,6 @@ import dev.iamrat.core.global.exception.CustomException;
 import dev.iamrat.core.global.error.ErrorCode;
 import dev.iamrat.core.global.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
-import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -137,12 +136,6 @@ public class ExceptionResponseHandler {
     ) {
         log.warn("OptimisticLockingFailureException: {}", e.getMessage());
         return buildErrorResponse(CommonErrorCode.CONCURRENT_MODIFICATION);
-    }
-
-    @ExceptionHandler(IOException.class)
-    public ResponseEntity<ErrorResponse> handleIOException(IOException e) {
-        log.error("IOException: {}", e.getMessage(), e);
-        return buildErrorResponse(CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

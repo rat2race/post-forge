@@ -101,9 +101,6 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | `POST /api/auth/logout` | USER | body 없음. JWT의 account ID로 저장된 refresh token을 삭제 | `204 No Content` + refresh cookie 제거 | 인증 `401/403`; 처리되지 않은 저장소 예외 `500 INTERNAL_SERVER_ERROR` |
 | `POST /api/auth/token/reissue` | PUBLIC | cookie `refresh_token` 필수 — route는 공개지만 저장된 refresh 자격 증명과 대조해 탈취·폐기된 토큰의 재사용을 막음 | `200 AccessTokenResponse` + refresh cookie 회전 | 누락 `401 UNAUTHORIZED`; `401 INVALID_TOKEN/EXPIRED_TOKEN`; `403 ACCOUNT_NOT_ACTIVE`; `404 USER_NOT_FOUND` |
 | `POST /api/auth/oauth2/exchange` | PUBLIC | body `OAuth2ExchangeRequest` — OAuth 성공 후 받은 일회용 code를 계정 토큰으로 교환 | `200 AccessTokenResponse` + refresh cookie | `400 VALIDATION_ERROR/INVALID_INPUT`; `401 INVALID_TOKEN`; `403 ACCOUNT_NOT_ACTIVE`; `404 USER_NOT_FOUND` |
-| `GET /api/user/account` | USER | body 없음. JWT account ID로 현재 계정 조회 | `200 AccountResponse` | 인증 `401/403`; `404 USER_NOT_FOUND` |
-| `PATCH /api/user/account/nickname` | USER | body `AccountUpdateRequest` — 새 공개 닉네임 지정. 그 계정이 쓴 글·댓글의 닉네임도 함께 바뀐다 | `204 No Content` | `400 VALIDATION_ERROR`; 인증·비활성 `401/403`; `404 USER_NOT_FOUND`; `409 DUPLICATE_NICKNAME` |
-| `PATCH /api/user/account/password` | USER | body `PasswordUpdateRequest` — 현재 비밀번호로 본인 확인 후 새 비밀번호 저장 | `204 No Content`; 기존 refresh token 폐기 | `400 VALIDATION_ERROR/INVALID_PASSWORD/OAUTH_PASSWORD_UPDATE_NOT_ALLOWED`; 인증·비활성 `401/403`; `404 USER_NOT_FOUND` |
 | `PUT /api/admin/accounts/{accountId}/roles/admin` | ADMIN | path `accountId` — 기존 관리자만 다른 활성 계정에 ADMIN 권한 부여. 본인 승격은 거절 | `204 No Content`; 이미 ADMIN이면 동일하게 성공 | 인증 `401/403`; 대상 없음 `404 USER_NOT_FOUND` |
 | `PUT /api/admin/accounts/{accountId}/status` | ADMIN | path `accountId`, body `AccountStatusUpdateRequest` — 계정을 정지하거나 정지를 푼다. 정지하면 refresh token을 지우고, 이미 발급된 access token도 바로 `403`이 된다. 본인 정지는 거절 | `204 No Content` | `400 VALIDATION_ERROR/INVALID_ACCOUNT_STATUS`(`DELETED` 지정); 인증 `401/403`; 본인 대상 `403 ACCESS_DENIED`; 대상 없음 `404 USER_NOT_FOUND` |
 
@@ -119,9 +116,6 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | `LoginRequest.username` | 필수, 4~20자 영문·숫자 | 인증할 local 계정 조회 |
 | `LoginRequest.password` | 필수 | 저장된 password hash와 대조 |
 | `OAuth2ExchangeRequest.code` | 필수 | OAuth 성공 handler가 만든 일회용 교환 자격 증명 |
-| `AccountUpdateRequest.nickname` | 필수, 2~20자 한글·영문·숫자·`_` | 변경할 공개 표시명 |
-| `PasswordUpdateRequest.currentPassword` | 필수 | 변경 요청자 본인 확인 |
-| `PasswordUpdateRequest.newPassword` | 필수, `RegisterRequest.password`와 같은 규칙 | 새 password hash의 원문 |
 | `AccountStatusUpdateRequest.status` | 필수, `ACTIVE` 또는 `SUSPENDED` | 관리자가 지정할 계정 상태 |
 
 ### 응답 DTO
@@ -131,7 +125,6 @@ Spring pageable resolver는 일부 잘못된 `page`/`size` 값을 `0`, 엔드포
 | `EmailVerificationResponse` | `message`, `email` |
 | `RegisterResponse` | `accountId`, `message` |
 | `AccessTokenResponse` | `grantType`, `accessToken` |
-| `AccountResponse` | `username`, `nickname`, `provider`, `isOAuthUser`, `roles` |
 
 <a id="board"></a>
 ## Board

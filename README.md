@@ -15,10 +15,6 @@ PostForge는 회원가입·로그인과 게시글·댓글·좋아요·조회수�
 
 ## Architecture
 
-![PostForge Architecture](./docs/images/PostForge_Architecture_v4.png)
-
-다이어그램 원본은 [PostForge_Architecture_v4.svg](./docs/images/PostForge_Architecture_v4.svg)다. 그림은 뉴스 자동 게시 시절의 구조다.
-
 5개 Gradle 모듈로 구성된 DDD-lite 모듈러 모놀리스입니다.
 
 - `app`: 실행 조립과 route/security/OpenAPI 정책
@@ -47,7 +43,7 @@ PostForge는 회원가입·로그인과 게시글·댓글·좋아요·조회수�
 테이블·Redis key 소유권은 [DB Schema Ownership](./docs/database/schema-ownership.md)이 정본입니다.
 관계 시각화는 [MVP ERD](./docs/database/postforge-mvp-erd.md)를 봅니다.
 
-신규 DB는 Flyway `V0000__baseline_schema.sql`부터 차례로 적용해 만듭니다. 이후 변경은 `V0002`부터 쌓습니다.
+신규 DB는 Flyway `V0000__baseline_schema.sql`부터 차례로 적용해 만듭니다. 지금은 `V0003`까지 있고, 다음 변경은 `V0004`부터 쌓습니다.
 옛 이력이 적용된 DB는 고쳐 쓰지 않고 DB를 지우고 다시 만듭니다. 로컬은 `docker exec postforge-db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "drop database postforge" -c "create database postforge"'` 뒤 재기동합니다.
 모든 프로필은 `ddl-auto=validate`로 entity와 schema의 일치만 검증합니다.
 
@@ -94,19 +90,20 @@ docker compose --env-file .env.local -f docker-compose.local.yml up -d   # Postg
 ## Test
 
 ```bash
-./gradlew test            # 스모크 테스트
+./gradlew test            # 테스트
 ./gradlew :app:bootJar    # 실행 jar 생성
 ```
 
-테스트는 스모크 테스트뿐이고 모두 `app` 모듈에 있습니다. `auth`·`board`는 `app`의 보안 설정과 마이그레이션이 있어야 뜨므로
-조립된 앱에서 모듈별 주요 흐름을 보고, API 28개를 모두 한 번 이상 부릅니다.
+테스트는 `KakaoUserInfoTest`를 빼면 스모크 테스트이고 모두 `app` 모듈에 있습니다. `auth`·`board`는 `app`의 보안 설정과 마이그레이션이 있어야 뜨므로
+조립된 앱에서 모듈별 주요 흐름을 보고, API 25개를 모두 한 번 이상 부릅니다.
 
 | 테스트 | 확인하는 것 |
 |---|---|
 | `AppSmokeTest` | 헬스 체크, 401·400·404 오류 응답. `core`·`support`는 여기서 같이 지나갑니다 |
-| `AuthSmokeTest` | 메일 인증 가입, 로그인, 재발급, 로그아웃, 소셜 로그인, 계정 변경, 관리자 권한, 계정 정지 |
+| `AuthSmokeTest` | 메일 인증 가입, 로그인, 재발급, 로그아웃, 소셜 로그인, 관리자 권한, 계정 정지 |
 | `BoardSmokeTest` | 글·댓글 작성부터 삭제까지, 좋아요, 조회수 DB 반영, 프로필 변경 |
 | `ReadEndpointSmokeTest` | OSIV를 끈 상태의 게시글·댓글·계정 읽기 API |
+| `KakaoUserInfoTest` | 카카오 사용자 정보 응답에서 id·이메일 읽기, 응답이나 계정 정보가 비었을 때 |
 
 Testcontainers로 운영과 같은 PostgreSQL 이미지(`pgvector/pgvector:0.8.2-pg18-trixie`)와 Redis, Mailpit을 띄워 Flyway 이력을 적용하고
 `ddl-auto=validate`로 엔티티와 대조하므로 Docker가 필요합니다.

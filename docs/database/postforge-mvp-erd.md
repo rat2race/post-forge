@@ -98,7 +98,8 @@ erDiagram
 
 | Query | Index Candidate |
 | --- | --- |
-| 게시글 최신순 | `posts(created_at)` |
+| 게시글 최신순 | `posts(created_at DESC, id DESC)` |
+| 게시글 제목·본문 검색 | `posts(lower(title))`, `posts(lower(content))` trigram GIN |
 | 작성자 게시글 | `posts(account_id)` |
 | 댓글 조회 | `comments(post_id, created_at)` |
 | 대댓글 조회 | `comments(parent_id)` |
