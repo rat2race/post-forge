@@ -2,10 +2,8 @@ package dev.iamrat.app.config.openapi;
 
 import static dev.iamrat.app.config.openapi.OpenApiConfig.JWT_SECURITY_SCHEME;
 
-import dev.iamrat.core.openapi.OpenApiSecurityPolicy;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
-import java.util.Arrays;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.context.annotation.Bean;
@@ -44,14 +42,6 @@ public class PostForgeOpenApiGroups {
     @Bean
     public OperationCustomizer securityOperationCustomizer() {
         return (operation, handlerMethod) -> {
-            OpenApiSecurityPolicy policy = findSecurityPolicy(handlerMethod);
-            if (policy != null) {
-                Arrays.stream(policy.value())
-                    .map(this::schemeName)
-                    .forEach(schemeName -> addSecurityRequirement(operation, schemeName));
-                return operation;
-            }
-
             if (hasPreAuthorize(handlerMethod)) {
                 addSecurityRequirement(operation, JWT_SECURITY_SCHEME);
             }
@@ -68,25 +58,8 @@ public class PostForgeOpenApiGroups {
         operation.addSecurityItem(new SecurityRequirement().addList(schemeName));
     }
 
-    private OpenApiSecurityPolicy findSecurityPolicy(HandlerMethod handlerMethod) {
-        OpenApiSecurityPolicy methodPolicy = AnnotatedElementUtils.findMergedAnnotation(
-            handlerMethod.getMethod(),
-            OpenApiSecurityPolicy.class
-        );
-        if (methodPolicy != null) {
-            return methodPolicy;
-        }
-        return AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getBeanType(), OpenApiSecurityPolicy.class);
-    }
-
     private boolean hasPreAuthorize(HandlerMethod handlerMethod) {
         return AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getMethod(), PreAuthorize.class) != null
             || AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getBeanType(), PreAuthorize.class) != null;
-    }
-
-    private String schemeName(OpenApiSecurityPolicy.Scheme scheme) {
-        return switch (scheme) {
-            case JWT -> JWT_SECURITY_SCHEME;
-        };
     }
 }
